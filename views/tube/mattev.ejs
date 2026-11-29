@@ -81,7 +81,7 @@
         <div class="flex justify-center mb-6">
             <button id="openPlaybackSettings" type="button" aria-haspopup="dialog" class="inline-flex items-center gap-2 px-5 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-300">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
-                再生方法を変更
+                再生設定
             </button>
         </div>
         
@@ -115,7 +115,7 @@
     <div id="playbackModal" class="playback-modal" role="dialog" aria-modal="true" aria-labelledby="playbackTitle" hidden>
         <div class="playback-card bg-gray-900 text-white p-6 rounded-lg shadow-lg border border-gray-700">
             <button id="closePlayback" type="button" aria-label="閉じる" class="absolute top-2 right-2 text-gray-400 hover:text-white text-2xl">×</button>
-            <h2 id="playbackTitle" class="text-lg font-semibold mb-3">再生方法の変更</h2>
+            <h2 id="playbackTitle" class="text-lg font-semibold mb-3">再生設定</h2>
             <p class="mb-4 text-gray-300">動画のデフォルトの再生方法を設定できます。埋め込みで見れるなら埋め込みで見た方が良いですよ。</p>
             <p class="mb-4 text-gray-300">現在の再生方法: <span id="currentMode" class="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-sm font-semibold">通常</span></p>
             <div class="mb-4">
@@ -271,7 +271,7 @@ function showTutorial() {
     document.getElementById('skipBtn0').addEventListener('click', function() {
         localStorage.setItem('tutorialCompleted', 'true');
         tutorialOverlay.remove();
-        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「コントロール」ボタンからいつでも行えます。");
+        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「再生設定」ボタンからいつでも行えます。");
         showerrorMessage("動画の取得に失敗しました");
     });
 }
@@ -325,14 +325,14 @@ async function showPlaybackSettings(iframeurl, mode) {
         } else {
           localStorage.setItem('tutorialCompleted', 'true');
           settingsOverlay.remove();
-          showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「コントロール」ボタンからいつでも行えます。");
+          showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「再生設定」ボタンからいつでも行えます。");
           showerrorMessage("動画の取得に失敗しました");
         }
     });
     document.getElementById('skipBtn').addEventListener('click', function() {
         localStorage.setItem('tutorialCompleted', 'true');
         settingsOverlay.remove();
-        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「コントロール」ボタンからいつでも行えます。");
+        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「再生設定」ボタンからいつでも行えます。");
         showerrorMessage("動画の取得に失敗しました");
     });
 }
