@@ -96,15 +96,18 @@
         .checkbox-container { display: flex; align-items: center; }
         .controlPanel {
             display: none;
-            /* スマホ(幅768px以下): 画面の下から出す */
+            /* スマホ(幅768px以下): 画面の真ん中に出す(mattev の再生設定と同じ位置) */
             position: fixed;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            max-height: 80vh;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 24rem;
+            max-width: calc(100vw - 1rem);
+            max-height: calc(100vh - 2rem);
+            max-height: calc(100dvh - 2rem);
             overflow-y: auto;
-            padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
-            border-radius: 1rem 1rem 0 0;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
         }
         @media (min-width: 769px) {
             /* 横長の画面: 押したボタン(data-panel-anchor を付けた枠)の真下に出す */
@@ -114,6 +117,7 @@
                 right: auto;
                 bottom: auto;
                 top: 100%;
+                transform: none;
                 margin-top: 0.5rem;
                 width: 24rem;
                 max-width: calc(100vw - 1rem);
@@ -186,7 +190,7 @@
                     <iframe id="eduFrame" src="<%= videosrc %>" frameborder="0" allowfullscreen></iframe>
                 </div>
                 <div class="player-bar" data-panel-anchor="left">
-<button type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="画質・音声・再生方法などを変更" class="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-2 rounded bg-gray-700 px-5 py-2 hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</button>
+<button type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="再生方法・URLパラメーターを変更" class="flex w-full min-h-[44px] flex-col items-start justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-left hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">Education</span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">パラメーター </span><span data-chip="eduParamSelect" class="min-w-0 truncate font-semibold text-white"></span></span></span></button>
 </div>
             </div>
             <div class="flex items-start mt-4 p-4 bg-gray-800 rounded gap-3">
@@ -459,7 +463,7 @@
 
         <div class="sidebar w-1/4 ml-4" id="sidebar">
             <button id="hideSidebar" class="w-full bg-gray-700 py-2 rounded">▶ サイドバーを隠す</button>
-            <div class="relative mt-4" data-panel-anchor="right"><button id="toggleControlPanel" type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="画質・音声・再生方法などを変更" class="w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded bg-gray-700 px-5 py-2 hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</button></div>
+            <div class="relative mt-4" data-panel-anchor="right"><button id="toggleControlPanel" type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="再生方法・URLパラメーターを変更" class="flex w-full min-h-[44px] flex-col items-start justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-left hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">Education</span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">パラメーター </span><span data-chip="eduParamSelect" class="min-w-0 truncate font-semibold text-white"></span></span></span></button></div>
             <%# サイドバーの検索バー。見た目はヘッダーの検索バー(tube.js)と同じ。結果は関連動画の代わりにサイドバー内へ出す (サイドバーを閉じている間は、サイドバームごと隠れる) %>
             <form id="umekomisearchForm" role="search" class="relative mt-4">
                 <input type="text" name="q" id="searchInput" data-wkt-suggest placeholder="検索" aria-label="動画を検索" enterkeyhint="search" autocomplete="off" class="w-full bg-gray-700 text-white" style="height:2.5rem;padding:0 5.25rem 0 1rem;border-radius:9999px">
@@ -657,49 +661,49 @@
         // コントロール
         $(document).ready(function() {
             $('#closeControlPanel').click(() => $('#controlPanel').removeClass('open'));
-            // 再生設定パネル: 横長の画面(769px〜)では押したボタンの真下に、スマホでは画面の下から出す。
-            // data-panel-open を付けたボタンで開閉(data-panel-focus があれば、開いたあとその項目へ移る)。Esc でも閉じる。
+            // 再生設定パネル: 横長の画面(769px〜)では押したボタンの真下に、スマホでは画面の真ん中に出す。
+            // data-panel-open を付けたボタンで開閉。Esc でも閉じる。ボタンの中のバッジ(いまの設定)も、ここで最新にする。
             (function () {
                 const panel = document.getElementById('controlPanel');
                 const wide = window.matchMedia('(min-width: 769px)');
                 const openers = document.querySelectorAll('[data-panel-open]');
 
-                // 画質・サーバーのチップに、いま選ばれている値を出す(パネルの開閉時と、選び直したときに更新)
                 function refresh() {
                     const open = panel.classList.contains('open');
                     openers.forEach(b => b.setAttribute('aria-expanded', String(open)));
+                    // 値のバッジ(data-chip=選択欄のid): いま選ばれている項目の名前を出す。空なら隠す
                     document.querySelectorAll('[data-chip]').forEach(c => {
                         const sel = document.getElementById(c.dataset.chip);
                         const opt = sel && sel.options[sel.selectedIndex];
                         c.textContent = opt ? (opt.dataset.name || opt.textContent).trim() : '';
+                        c.parentElement.classList.toggle('hidden', !c.textContent);
+                    });
+                    // ON/OFFのバッジ(data-flag=チェックボックスのid): ONのときだけ出す
+                    document.querySelectorAll('[data-flag]').forEach(f => {
+                        const cb = document.getElementById(f.dataset.flag);
+                        f.classList.toggle('hidden', !(cb && cb.checked));
                     });
                 }
                 new MutationObserver(refresh).observe(panel, { attributes: true, attributeFilter: ['class'] });
-                ['qualitySelect', 'serverSelect'].forEach(id => {
-                    const sel = document.getElementById(id);
-                    if (sel) sel.addEventListener('change', refresh);
+                ['qualitySelect', 'serverSelect', 'eduParamSelect', 'loopToggle', 'proxyToggle'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.addEventListener('change', refresh);
                 });
+                window.addEventListener('load', refresh); // ページ側の初期設定(保存値の反映)が終わったあとにも更新
                 refresh();
 
                 document.addEventListener('click', e => {
                     const btn = e.target.closest('[data-panel-open]');
                     if (!btn) return;
                     const host = wide.matches ? btn.closest('[data-panel-anchor]') : document.body;
-                    const focusId = btn.dataset.panelFocus;
                     // 同じ場所で開いている状態で、同じボタンをもう一度押したら閉じる
-                    if (panel.classList.contains('open') && panel.parentElement === host && !focusId) {
+                    if (panel.classList.contains('open') && panel.parentElement === host) {
                         panel.classList.remove('open');
                         return;
                     }
                     host.appendChild(panel);
                     panel.classList.toggle('anchor-right', host.dataset.panelAnchor === 'right');
                     panel.classList.add('open');
-                    if (focusId) {
-                        const tab = document.getElementById('tabControl');
-                        if (tab) tab.click(); // 画質・サーバーは「コントロール」タブの中
-                        const target = document.getElementById(focusId);
-                        if (target) target.focus();
-                    }
                 });
                 document.addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('open'); });
             })();
