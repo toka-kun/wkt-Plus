@@ -159,11 +159,7 @@
                     <iframe id="eduFrame" src="<%= videosrc %>" frameborder="0" allowfullscreen></iframe>
                 </div>
                 <div class="mobile-action-box">
-                    <button
-                        class="w-full bg-gray-700 py-2 rounded"
-                        onclick="document.getElementById('controlPanel').classList.toggle('open')">
-                        コントロール
-                    </button>
+                    <button type="button" aria-controls="controlPanel" aria-expanded="false" title="画質・音声・再生方法などを変更" class="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded bg-gray-700 py-2 hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400" onclick="document.getElementById('controlPanel').classList.toggle('open')"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</button>
                 </div>
             </div>
             <div class="flex items-start mt-4 p-4 bg-gray-800 rounded gap-3">
@@ -377,11 +373,11 @@
             </div>
         </div>
 
-        <div id="controlPanel" class="controlPanel bg-gray-900 text-white p-6 rounded-lg shadow-lg w-96 fixed bottom-10 right-10 border border-gray-700 z-50">
-            <button id="closeControlPanel" class="absolute top-2 right-2 text-gray-400 hover:text-white text-2xl">×</button>
+        <div id="controlPanel" role="dialog" aria-label="再生設定" class="controlPanel bg-gray-900 text-white p-6 rounded-lg shadow-lg w-96 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-1rem)] overflow-y-auto fixed bottom-2 right-2 sm:bottom-10 sm:right-10 border border-gray-700 z-50">
+            <button id="closeControlPanel" type="button" aria-label="閉じる" class="absolute top-2 right-2 text-gray-400 hover:text-white text-2xl">×</button>
             <div class="tab-header flex border-b border-gray-700 mb-4">
                 <div id="tabControl" class="tab-button active px-4 py-2 cursor-pointer text-gray-400 hover:text-white rounded-t-lg" data-target="controlTab">コントロール</div>
-                <div id="tabSettings" class="tab-button px-4 py-2 cursor-pointer text-gray-400 hover:text-white rounded-t-lg" data-target="settingsTab">設定</div>
+                <div id="tabSettings" class="tab-button px-4 py-2 cursor-pointer text-gray-400 hover:text-white rounded-t-lg" data-target="settingsTab">再生方法</div>
             </div>
             <div class="tab-stack">
             <div id="controlTab" class="tab-content active">
@@ -436,7 +432,7 @@
 
         <div class="sidebar w-1/4 ml-4" id="sidebar">
             <button id="hideSidebar" class="w-full bg-gray-700 py-2 rounded">▶ サイドバーを隠す</button>
-            <button id="toggleControlPanel" class="mt-4 w-full bg-gray-700 py-2 rounded">コントロール</button>
+            <button id="toggleControlPanel" type="button" aria-controls="controlPanel" aria-expanded="false" title="画質・音声・再生方法などを変更" class="mt-4 inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded bg-gray-700 py-2 hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</button>
             <%# サイドバーの検索バー。見た目はヘッダーの検索バー(tube.js)と同じ。結果は関連動画の代わりにサイドバー内へ出す (サイドバーを閉じている間は、サイドバームごと隠れる) %>
             <form id="umekomisearchForm" role="search" class="relative mt-4">
                 <input type="text" name="q" id="searchInput" data-wkt-suggest placeholder="検索" aria-label="動画を検索" enterkeyhint="search" autocomplete="off" class="w-full bg-gray-700 text-white" style="height:2.5rem;padding:0 5.25rem 0 1rem;border-radius:9999px">
@@ -635,6 +631,14 @@
         $(document).ready(function() {
             $('#toggleControlPanel').click(() => $('#controlPanel').toggleClass('open'));
             $('#closeControlPanel').click(() => $('#controlPanel').removeClass('open'));
+            // 再生設定ボタン: パネルが開いている間は aria-expanded=true にして、見た目(青)でも分かるようにする。Esc キーでも閉じる
+            (function () {
+                const panel = document.getElementById('controlPanel');
+                const buttons = document.querySelectorAll('[aria-controls="controlPanel"]');
+                const sync = () => buttons.forEach(b => b.setAttribute('aria-expanded', String(panel.classList.contains('open'))));
+                new MutationObserver(sync).observe(panel, { attributes: true, attributeFilter: ['class'] });
+                document.addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('open'); });
+            })();
 
             // タブ切り替え
             $('.tab-button').click(function() {
