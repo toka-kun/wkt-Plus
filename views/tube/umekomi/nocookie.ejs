@@ -38,13 +38,6 @@
             width: 100%;
             height: 100%;
         }
-        .comment-box, .related-box {
-            transform: translateX(100%);
-            transition: transform 0.2s ease-in-out;
-        }
-        .comment-box.open, .related-box.open {
-            transform: translateX(0);
-        }
         .main-container {
             display: flex;
             gap: 1rem;
@@ -101,8 +94,41 @@
         .toolbar.open { right: 0; }
         .toggle-btn { cursor: pointer; padding: 10px; background: #444; color: white; border: none; border-radius: 5px; }
         .checkbox-container { display: flex; align-items: center; }
+        /* 動画の下の再生設定ボタン: サイドバーを閉じているときだけ出す(開いているときは、サイドバーのボタンを使う) */
+        .player-bar {
+            display: none;
+            margin-top: 0.75rem;
+        }
+        .video-container.full .player-bar {
+            display: block;
+        }
         .controlPanel {
             display: none;
+            /* スマホ(幅768px以下): 画面の真ん中に出す(mattev の再生設定と同じ位置) */
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 24rem;
+            max-width: calc(100vw - 1rem);
+            max-height: calc(100vh - 2rem);
+            max-height: calc(100dvh - 2rem);
+            overflow-y: auto;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+        }
+        @media (min-width: 769px) {
+            /* 横長の画面(PC): 画面の右下に固定で出す。ボタンの位置に関係なく、画面からはみ出さない */
+            .controlPanel {
+                top: auto;
+                left: auto;
+                right: 2.5rem;
+                bottom: 2.5rem;
+                transform: none;
+                width: 24rem;
+                max-width: calc(100vw - 1rem);
+                max-height: calc(100vh - 5rem);
+            }
         }
         .controlPanel.open { display: block; }
         .tab-button.active {
@@ -126,14 +152,6 @@
             width: 75px;
             height: 75px;
         }
-        .mobile-action-box {
-            display: none;
-            margin-top: 1rem;
-        }
-        /* サイドバー非表示時（.full クラスが付与されている状態）にボタンを表示 */
-        .video-container.full .mobile-action-box {
-            display: block;
-        }
     </style>
 </head>
 <body class="bg-gray-900 text-white">
@@ -156,13 +174,9 @@
                 <div class="iframe-container">
                     <iframe src="<%= videosrc %>" frameborder="0" allowfullscreen></iframe>
                 </div>
-                <div class="mobile-action-box">
-                    <button
-                        class="w-full bg-gray-700 py-2 rounded"
-                        onclick="document.getElementById('controlPanel').classList.toggle('open')">
-                        設定
-                    </button>
-                </div>
+            </div>
+            <div class="player-bar">
+                <button type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="再生方法を変更" class="flex w-full min-h-[44px] flex-col items-center justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-center hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap justify-center gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">Nocookie</span></span></span></button>
             </div>
             <div class="flex items-start mt-4 p-4 bg-gray-800 rounded gap-3">
                 <div class="flex-1 min-w-0">
@@ -223,11 +237,8 @@
             </div>
 
             <div class="mt-4 p-4 bg-gray-800 rounded">
-                <div class="mt-2 text-gray-400 text-sm">
-                    <p><%= videoInfo.viewCount %>  ・  <%= videoInfo.likeCount %>いいね  ・  <%= videoInfo.published %></p>
-                </div>
-                <div class="flex items-start justify-between gap-3">
-                    <h3 class="text-2xl font-bold min-w-0 break-words"><%= videoInfo.title %></h3>
+                <div class="flex items-center justify-between gap-3">
+                    <h1 class="text-xl sm:text-2xl font-bold leading-snug text-balance min-w-0 break-words"><%= videoInfo.title %></h1>
                     <button id="wktFavBtn" class="flex-shrink-0 p-2 rounded-full bg-gray-500" aria-label="お気に入り" data-entry="<%= JSON.stringify({
                         videoId: String(videoId),
                         channelId: String(videoInfo.channelId ?? ''),
@@ -240,12 +251,45 @@
                         <img src="https://wsrv.nl/?url=https://kotonohaworks.com/free-icons/wp-content/uploads/kkrn_icon_hoshi_4.png" alt="お気に入り" class="w-8 h-8">
                     </button>
                 </div>
-                <div class="description mt-2">
-                    <p class="text-base text-gray-300 mt-1"><%- (videoInfo.description || "").replace(/\n/g, "<br>") %></p>
+                <%# 再生回数・高評価数・公開日のバッジ。値が空(取得できなかった)ものは出さない %>
+                <% if (videoInfo.viewCount || videoInfo.likeCount || videoInfo.published) { %>
+                <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                    <% if (videoInfo.viewCount) { %>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-700 ring-1 ring-gray-600 px-3 py-1 text-gray-200"><svg class="w-4 h-4 flex-shrink-0 text-blue-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg><span class="sr-only">再生回数: </span><%= videoInfo.viewCount %></span>
+                    <% } %>
+                    <% if (videoInfo.likeCount) { %>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-700 ring-1 ring-gray-600 px-3 py-1 text-gray-200"><svg class="w-4 h-4 flex-shrink-0 text-pink-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5"/></svg><span class="sr-only">高評価: </span><%= videoInfo.likeCount %></span>
+                    <% } %>
+                    <% if (videoInfo.published) { %>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-700 ring-1 ring-gray-600 px-3 py-1 text-gray-200"><svg class="w-4 h-4 flex-shrink-0 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span class="sr-only">公開日: </span><%= videoInfo.published %></span>
+                    <% } %>
                 </div>
-                <button class="mt-2 text-blue-500 hover:text-blue-300 text-sm" onclick="toggleDescription(this)">
-                    折りたたむ
-                </button>
+                <% } %>
+                <%
+                    // 概要欄: まず HTML として解釈されないようにエスケープし、そのあとで URL と改行だけをタグにする
+                    const descEsc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                    const descText = String(videoInfo.description || '').trim();
+                    const descHtml = descEsc(descText)
+                        .replace(/https?:\/\/(?:[A-Za-z0-9\-._~:\/?#\[\]@!$'()*+,;=%]|&amp;)+/g, (u) => {
+                            const tail = (u.match(/[.,;:!?)\]]+$/) || [''])[0]; // 文末の句読点はリンクに含めない
+                            const url = tail ? u.slice(0, -tail.length) : u;
+                            return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="!text-blue-400 hover:!text-blue-300 underline underline-offset-2 break-all">' + url + '</a>' + tail;
+                        })
+                        .replace(/\n/g, '<br>');
+                    // ponytail: 「長い」かは文字数と改行数の目安だけで判定(本当の行数は画面幅次第)。長い時だけ4行に省略してボタンを出す
+                    const descLong = descText.length > 240 || (descText.match(/\n/g) || []).length >= 4;
+                -%>
+                <% if (descText) { %>
+                <div class="mt-4 pt-4 border-t border-gray-700">
+                    <div id="videoDescription" class="text-sm sm:text-base leading-relaxed text-gray-300 break-words<%= descLong ? ' line-clamp-4' : '' %>"><%- descHtml %></div>
+                    <% if (descLong) { %>
+                    <button type="button" id="descToggle" class="mt-1 -ml-2 inline-flex items-center gap-1 min-h-[44px] rounded-md px-2 text-sm font-semibold text-blue-400 hover:text-blue-300 hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400" aria-expanded="false" aria-controls="videoDescription" onclick="toggleDescription(this)">
+                        <span data-label>もっと見る</span>
+                        <svg class="w-4 h-4 transition-transform motion-reduce:transition-none" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <% } %>
+                </div>
+                <% } %>
             </div>
 
             <div class="mt-4 p-4 bg-gray-800 rounded">
@@ -345,9 +389,9 @@
             </div>
         </div>
 
-        <div id="controlPanel" class="controlPanel bg-gray-900 text-white p-6 rounded-lg shadow-lg w-96 fixed bottom-10 right-10 border border-gray-700 z-50">
-            <button id="closeControlPanel" class="absolute top-2 right-2 text-gray-400 hover:text-white text-2xl">×</button>
-            <h2 class="text-lg font-semibold mb-3">再生方法の変更</h2>
+        <div id="controlPanel" role="dialog" aria-label="再生設定" class="controlPanel bg-gray-900 text-white shadow-lg border border-gray-700 z-50">
+            <button id="closeControlPanel" type="button" aria-label="閉じる" class="absolute top-2 right-2 text-gray-400 hover:text-white text-2xl">×</button>
+            <h2 class="text-lg font-semibold mb-3">再生設定</h2>
             <p class="mb-4 text-gray-300">動画のデフォルトの再生方法を設定できます。埋め込みで見れるなら埋め込みで見た方が良いですよ。</p>
             <p class="mb-4 text-gray-300">現在の再生方法: <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-sm font-semibold">Nocookie</span></p>
             <div class="control-section mb-4">
@@ -378,118 +422,16 @@
         </div>
 
         <div class="sidebar w-1/4 ml-4" id="sidebar">
-            <div id="commentBox" class="fixed top-0 right-0 w-1/2 h-full bg-gray-800 p-4 shadow-lg flex flex-col comment-box z-40">
-                <div class="sticky top-0 bg-gray-800 p-0 z-10">
-                    <button id="closeComments" class="w-full bg-gray-700 py-2 rounded mb-2">閉じる</button>
-                </div>
-                <div class="flex-1 overflow-y-auto">
-                    <div id="commentError1" class="text-red-500 hidden"></div>
-                    <div id="commentsList1" class="mt-2 space-y-2">
-                        <p>コメントを取得中...</p>
-                    </div>
-                    <button id="closeComments2" class="w-full bg-gray-700 py-2 rounded mt-2">閉じる</button>
-                </div>
-            </div>
-
-            <div id="dougaBox" class="fixed top-0 right-0 w-1/2 h-full bg-gray-800 p-4 shadow-lg overflow-y-auto related-box z-40">
-                <div class="sticky top-0 z-10 bg-gray-800 pb-2 flex justify-end">
-                    <form id="umekomisearchForm" class="w-1/2 mr-2 mb-2">
-                        <input type="text" name="q" id="searchInput" placeholder="検索" class="searchInput w-full p-2 rounded bg-gray-700 text-white">
-                    </form>
-                    <button id="closedouga" class="w-1/2 bg-gray-700 py-2 rounded mb-2 ml-auto text-center">閉じる</button>
-                </div>
-                <div class="flex-1 overflow-y-auto" id="dougaBoxcon">
-                    <h3 class="text-lg font-bold">関連動画</h3>
-                    <% if (videoInfo.watch_next_feed?.length) { %>
-                        <% videoInfo.watch_next_feed.forEach(video => { %>
-                            <div class="mt-2 space-y-4">
-                                <% if (!video) return; %>
-                                <% if (video.type.endsWith("Video")) { %>
-                                    <div class="result-item bg-gray-800 p-4 rounded-lg shadow hover:bg-gray-700 transition duration-200">
-                                        <a href="/wkt/watch/<%= video.id %>" class="block relative group">
-                                            <img loading="lazy" src="/wkt/back/vi/<%= video.id %>/mqdefault.jpg" alt="<%= video.title?.text || '動画' %>" class="w-full h-auto rounded aspect-video object-cover">
-                                            <% if (video.isLive) { %><span class="absolute bottom-1 right-1 bg-red-600 bg-opacity-90 text-white text-xs px-1.5 py-0.5 rounded font-medium">ライブ</span><% } else if (video.duration?.text) { %>
-                                                <span class="absolute bottom-1 right-1 bg-black bg-opacity-80 text-white text-xs px-1.5 py-0.5 rounded font-medium"><%= video.duration.text %></span>
-                                            <% } %>
-                                            <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 transition rounded"></div>
-                                        </a>
-                                        <div class="mt-3 flex items-start space-x-3">
-                                            <a href="<%= (video.author?.id && video.author.id !== 'N/A') ? '/wkt/c/' + video.author.id : '/wkt/watch/' + video.id %>" class="flex-shrink-0">
-                                                <% if (video.author?.thumbnails?.length) { %>
-                                                    <% if (video.author.id === 'N/A') { %>
-                                                        <img src="<%= video.author.thumbnails[0].url %>" alt="<%= video.author?.name || '' %>" class="w-9 h-9 rounded-full object-cover bg-gray-600 border border-gray-700">
-                                                    <% } else { %>
-                                                        <img src="/wkt/back/yt3<%- (new URL(video.author.thumbnails[0].url)).pathname %>" alt="<%= video.author?.name || '' %>" class="w-9 h-9 rounded-full object-cover bg-gray-600 border border-gray-700">
-                                                    <% } %>
-                                                <% } else { %>
-                                                    <div class="w-9 h-9 rounded-full bg-gray-600 border border-gray-700"></div>
-                                                <% } %>
-                                            </a>
-                                            <div class="flex-1 min-w-0">
-                                                <a href="/wkt/watch/<%= video.id %>">
-                                                    <p class="text-white font-bold text-sm leading-snug line-clamp-2 mb-1 hover:text-blue-400 transition"><%= video.title?.text || '' %></p>
-                                                </a>
-                                                <a href="<%= (video.author?.id && video.author.id !== 'N/A') ? '/wkt/c/' + video.author.id : '/wkt/watch/' + video.id %>" class="text-gray-400 text-xs hover:text-white transition mb-0.5 block truncate"><%= video.author?.name || '' %></a>
-                                                <p class="text-gray-500 text-xs"><%= video.view_count?.text || "" %><% if (video.published?.text) { %> • <%= video.published.text %><% } %></p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                <% } else if (video.type.endsWith("Playlist")) { %>
-                                    <%# search.ejs と同じ再生リストカード %>
-                                    <% const plThumbId = video?.endpoint?.payload?.videoId || video.first_videos?.[0]?.id; %>
-                                    <% const plAuthorLink = video.author?.id ? '/wkt/c/' + video.author.id : '/wkt/p/' + video.id; %>
-                                    <div class="result-item bg-gray-600 p-4 rounded">
-                                      <a href="/wkt/p/<%= video.id %>" class="block relative group">
-                                        <% if (plThumbId) { %>
-                                        <img loading="lazy" src="/wkt/back/vi/<%= plThumbId %>/mqdefault.jpg" alt="<%= video.title?.text || '' %>" class="w-full h-auto rounded aspect-video object-cover">
-                                        <% } else { %>
-                                        <div class="w-full aspect-video rounded bg-gray-700"></div>
-                                        <% } %>
-                                        <span class="absolute bottom-1 right-1 bg-black bg-opacity-80 text-white text-xs px-1.5 py-0.5 rounded font-medium">プレイリスト<% if (video.video_count?.text) { %> • <%= video.video_count.text %>本<% } %></span>
-                                        <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 transition rounded"></div>
-                                      </a>
-                                      <div class="mt-3 flex items-start gap-3">
-                                        <a href="/wkt/p/<%= video.id %>" class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-gray-500 bg-gray-700 text-gray-200" aria-label="プレイリストを開く">
-                                          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M4 10h12v2H4zm0-4h12v2H4zm0 8h8v2H4zm10 0v6l5-3z"/></svg>
-                                        </a>
-                                        <div class="flex-1 min-w-0">
-                                          <a href="/wkt/p/<%= video.id %>">
-                                            <p class="text-white font-bold text-base leading-snug line-clamp-2 mb-1 hover:underline"><%= video.title?.text || '' %></p>
-                                          </a>
-                                          <% if (video.author?.name) { %>
-                                          <a href="<%= plAuthorLink %>" class="block truncate text-sm text-gray-200 hover:underline"><%= video.author.name %></a>
-                                          <% } %>
-                                          <p class="text-xs text-gray-300">プレイリスト<% if (video.video_count?.text) { %> • <%= video.video_count.text %>本の動画<% } %></p>
-                                        </div>
-                                      </div>
-                                    </div>
-                                <% } else if (video.type.endsWith("Channel")) { %>
-                                    <%# search.ejs と同じチャンネルカード(アイコン画像だけは、直接アクセスがブロックされることがあるため、プロキシ経由) %>
-                                    <div class="result-item bg-gray-600 p-4 rounded">
-                                      <a href="/wkt/c/<%= video.author.id %>">
-                                        <% if (video.author?.thumbnails?.length) { %>
-                                        <% let chThumb = video.author.thumbnails[0].url; try { chThumb = '/wkt/back/yt3' + (new URL(chThumb)).pathname; } catch (e) {} %>
-                                        <img src="<%= chThumb %>" alt="<%= video.author.name %>" class="w-full h-auto rounded">
-                                        <% } %>
-                                      </a>
-                                      <div class="mt-2">
-                                        <p class="text-lg font-bold"><a href="/wkt/c/<%= video.author.id %>" class="hover:underline"><%= video.author.name %></a></p>
-                                        <p class="text-sm text-gray-400"><%= video.description_snippet?.text %></p>
-                                        <p class="text-xs text-gray-500"><%= video.subscriber_count?.text %> • <%= video.videos?.text || video.video_count?.text %></p>
-                                      </div>
-                                    </div>
-                                <% } %>
-                            </div>
-                        <% }); %>
-                    <% } %>
-                </div>
-                <button id="closedouga2" class="w-full bg-gray-700 py-2 rounded mb-2">閉じる</button>
-            </div>
             <button id="hideSidebar" class="w-full bg-gray-700 py-2 rounded">▶ サイドバーを隠す</button>
-            <button id="toggleComments" class="mt-4 w-full bg-gray-700 py-2 rounded">コメントを開く</button>
-            <button id="toggledouga" class="mt-4 w-full bg-gray-700 py-2 rounded">関連動画を開く</button>
-            <button id="toggleControlPanel" class="mt-4 w-full bg-gray-700 py-2 rounded">設定</button>
-            <div class="mt-4">
+            <div class="mt-4"><button id="toggleControlPanel" type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="再生方法を変更" class="flex w-full min-h-[44px] flex-col items-center justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-center hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap justify-center gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">Nocookie</span></span></span></button></div>
+            <%# サイドバーの検索バー。見た目はヘッダーの検索バー(tube.js)と同じ。結果は関連動画の代わりにサイドバー内へ出す (サイドバーを閉じている間は、サイドバームごと隠れる) %>
+            <form id="umekomisearchForm" role="search" class="relative mt-4">
+                <input type="text" name="q" id="searchInput" data-wkt-suggest placeholder="検索" aria-label="動画を検索" enterkeyhint="search" autocomplete="off" class="w-full bg-gray-700 text-white" style="height:2.5rem;padding:0 5.25rem 0 1rem;border-radius:9999px">
+                <button type="button" id="sidebarClearBtn" aria-label="検索欄を消す" class="absolute top-1/2 -translate-y-1/2 flex items-center justify-center h-6 w-6 rounded-full hover:bg-gray-400 text-white text-lg leading-none hidden" style="right:2.75rem">×</button>
+                <button type="submit" class="wkt-search-btn" aria-label="検索"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
+            </form>
+            <div id="searchResults" class="mt-4 hidden"></div>
+            <div class="mt-4" id="sidebarRelated">
                 <% if (videoInfo.watch_next_feed?.length) { %>
                     <% videoInfo.watch_next_feed.forEach(video => { %>
                         <div class="mt-2 space-y-4">
@@ -580,21 +522,9 @@
 
     <script>
         // コメント
-        const commentContainers = [document.getElementById("commentsList1"), document.getElementById("commentsList2")];
-        const errorContainers = [document.getElementById("commentError1"), document.getElementById("commentError2")];
+        const commentContainers = [document.getElementById("commentsList2")];
+        const errorContainers = [document.getElementById("commentError2")];
         const retryButton = document.getElementById("retryButton");
-
-        document.getElementById("closeComments").addEventListener("click", closeComments);
-        document.getElementById("closeComments2").addEventListener("click", closeComments);
-        document.getElementById("toggleComments").addEventListener("click", toggleComments);
-
-        function closeComments() {
-            document.getElementById("commentBox").classList.remove("open");
-        }
-
-        function toggleComments() {
-            document.getElementById("commentBox").classList.toggle("open");
-        }
 
         async function fetchComments() {
             commentContainers.forEach(container => container.innerHTML = "<p>コメントを取得中...</p>");
@@ -621,30 +551,51 @@
         document.getElementById("retryButton").addEventListener("click", fetchComments);
         fetchComments();
 
-        //関連動画
-        document.getElementById("toggledouga").addEventListener("click", function() {
-            document.getElementById("dougaBox").classList.toggle("open");
-        });
-        document.getElementById("closedouga").addEventListener("click", function() {
-            document.getElementById("dougaBox").classList.remove("open");
-        });
-        document.getElementById("closedouga2").addEventListener("click", function() {
-            document.getElementById("dougaBox").classList.remove("open");
-        });
+        //けんさく (サイドバーの検索バー。結果は関連動画の代わりにサイドバー内へ出す。空にして送信すると関連動画に戻る)
+        (function () {
+            const form = document.getElementById('umekomisearchForm');
+            const input = document.getElementById('searchInput');
+            const related = document.getElementById('sidebarRelated');
+            const results = document.getElementById('searchResults');
+            const clear = document.getElementById('sidebarClearBtn');
 
-        //けんさく
-        document.getElementById('umekomisearchForm').addEventListener('submit', function(event) {
-            event.preventDefault();
-            const searchValue = document.getElementById('searchInput').value;
-            const videoContainer = document.getElementById('dougaBoxcon');
-            videoContainer.innerHTML = '';
-            const embedDiv = document.createElement('div');
-            showMessage("検索結果を取得します☑️");
-            embedDiv.innerHTML = `
-                <div style="height: 100vh; width: 100%;"><iframe src="/wkt/back/search?q=${encodeURIComponent(searchValue)}" width=100% height=100% frameborder="0" allowfullscreen></iframe></div>
-            `;
-            videoContainer.appendChild(embedDiv);
-        });
+            // ×ボタン: ヘッダーの検索バーと同じ (入力があるときだけ出して、押すと空にして入力欄に戻る)
+            const sync = () => { clear.style.display = input.value ? 'block' : 'none'; };
+            input.addEventListener('input', sync);
+            clear.addEventListener('click', () => { input.value = ''; input.focus(); sync(); });
+            sync();
+
+            function showRelated() {
+                results.classList.add('hidden');
+                results.replaceChildren();
+                related.classList.remove('hidden');
+            }
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                sync(); // サジェストで選んだ語は input イベントが出ないので、×の表示をここで合わせる
+                const q = input.value.trim();
+                if (!q) { showRelated(); return; }
+                showMessage("検索結果を取得します☑️");
+
+                const back = document.createElement('button');
+                back.type = 'button';
+                back.className = 'w-full bg-gray-700 py-2 rounded mb-2';
+                back.textContent = '← 関連動画に戻る';
+                back.addEventListener('click', showRelated);
+
+                const frame = document.createElement('iframe');
+                frame.src = '/wkt/back/search?q=' + encodeURIComponent(q);
+                frame.title = '検索結果';
+                frame.allowFullscreen = true;
+                frame.className = 'w-full border-0';
+                frame.style.height = '100vh';
+
+                results.replaceChildren(back, frame);
+                related.classList.add('hidden');
+                results.classList.remove('hidden');
+            });
+        })();
 
         // サイドバー
         function updateSidebarState(hidden) {
@@ -669,8 +620,42 @@
 
         // コントロール
         $(document).ready(function() {
-            $('#toggleControlPanel').click(() => $('#controlPanel').toggleClass('open'));
             $('#closeControlPanel').click(() => $('#controlPanel').toggleClass('open'));
+            // 再生設定パネル: data-panel-open を付けたボタン(サイドバーのボタン、サイドバーを閉じたときの動画の下のボタン)で開閉。Esc でも閉じる。
+            // 場所は CSS で決める(横長の画面は右下に固定、スマホは画面の真ん中)。ボタンの中のバッジ(いまの設定)も、ここで最新にする。
+            (function () {
+                const panel = document.getElementById('controlPanel');
+                const openers = document.querySelectorAll('[data-panel-open]');
+
+                function refresh() {
+                    const open = panel.classList.contains('open');
+                    openers.forEach(b => b.setAttribute('aria-expanded', String(open)));
+                    // 値のバッジ(data-chip=選択欄のid): いま選ばれている項目の名前を出す。空なら隠す
+                    document.querySelectorAll('[data-chip]').forEach(c => {
+                        const sel = document.getElementById(c.dataset.chip);
+                        const opt = sel && sel.options[sel.selectedIndex];
+                        c.textContent = opt ? (opt.dataset.name || opt.textContent).trim() : '';
+                        c.parentElement.classList.toggle('hidden', !c.textContent);
+                    });
+                    // ON/OFFのバッジ(data-flag=チェックボックスのid): ONのときだけ出す
+                    document.querySelectorAll('[data-flag]').forEach(f => {
+                        const cb = document.getElementById(f.dataset.flag);
+                        f.classList.toggle('hidden', !(cb && cb.checked));
+                    });
+                }
+                new MutationObserver(refresh).observe(panel, { attributes: true, attributeFilter: ['class'] });
+                ['qualitySelect', 'serverSelect', 'eduParamSelect', 'loopToggle', 'proxyToggle'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.addEventListener('change', refresh);
+                });
+                window.addEventListener('load', refresh); // ページ側の初期設定(保存値の反映)が終わったあとにも更新
+                refresh();
+
+                document.addEventListener('click', e => {
+                    if (e.target.closest('[data-panel-open]')) panel.classList.toggle('open');
+                });
+                document.addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('open'); });
+            })();
 
             $('#saveSettings').click(function() {
                 $('#controlPanel').toggleClass('open');
@@ -688,15 +673,11 @@
         const videoId = "<%= videoId %>";
         // 概要
         function toggleDescription(button) {
-            const description = button.parentElement.querySelector('.description');
-
-            if (description.classList.contains('hidden')) {
-                description.classList.remove('hidden');
-                button.textContent = '折りたたむ';
-            } else {
-                description.classList.add('hidden');
-                button.textContent = '表示する';
-            }
+            const description = document.getElementById('videoDescription');
+            const expanded = !description.classList.toggle('line-clamp-4'); // 4行に省略している間は false
+            button.setAttribute('aria-expanded', String(expanded));
+            button.querySelector('[data-label]').textContent = expanded ? '折りたたむ' : 'もっと見る';
+            button.querySelector('svg').style.transform = expanded ? 'rotate(180deg)' : '';
         }
 
         // ページ読み込み
