@@ -94,6 +94,15 @@
         .toolbar.open { right: 0; }
         .toggle-btn { cursor: pointer; padding: 10px; background: #444; color: white; border: none; border-radius: 5px; }
         .checkbox-container { display: flex; align-items: center; }
+        /* 動画の下の再生設定ボタン: サイドバーを閉じているときだけ出す(開いているときは、サイドバーのボタンを使う) */
+        .player-bar {
+            display: none;
+            position: relative;
+            margin-top: 0.75rem;
+        }
+        .video-container.full .player-bar {
+            display: block;
+        }
         .controlPanel {
             display: none;
             /* スマホ(幅768px以下): 画面の真ん中に出す(mattev の再生設定と同じ位置) */
@@ -160,15 +169,6 @@
             width: 75px;
             height: 75px;
         }
-        /* 動画の下の操作バー(再生設定ボタンなど)。サイドバーの開閉に関係なく、いつも表示する */
-        .player-bar {
-            position: relative;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.5rem;
-            margin-top: 0.75rem;
-        }
     </style>
 </head>
 <body class="bg-gray-900 text-white">
@@ -191,9 +191,9 @@
                 <div class="iframe-container">
                     <iframe id="eduFrame" src="<%= videosrc %>" frameborder="0" allowfullscreen></iframe>
                 </div>
-                <div class="player-bar" data-panel-anchor="left">
-<button type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="再生方法・URLパラメーターを変更" class="flex w-full min-h-[44px] flex-col items-center justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-center hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap justify-center gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">Education</span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">パラメーター </span><span data-chip="eduParamSelect" class="min-w-0 truncate font-semibold text-white"></span></span></span></button>
-</div>
+            </div>
+            <div class="player-bar" data-panel-anchor="left">
+                <button type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="再生方法・URLパラメーターを変更" class="flex w-full min-h-[44px] flex-col items-center justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-center hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap justify-center gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">Education</span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">パラメーター </span><span data-chip="eduParamSelect" class="min-w-0 truncate font-semibold text-white"></span></span></span></button>
             </div>
             <div class="flex items-start mt-4 p-4 bg-gray-800 rounded gap-3">
                 <div class="flex-1 min-w-0">
@@ -693,6 +693,10 @@
                 });
                 window.addEventListener('load', refresh); // ページ側の初期設定(保存値の反映)が終わったあとにも更新
                 refresh();
+
+                // サイドバーを開閉するとボタンの場所が変わるので、そのときはパネルを閉じておく
+                const videoContainer = document.getElementById('videoContainer');
+                if (videoContainer) new MutationObserver(() => panel.classList.remove('open')).observe(videoContainer, { attributes: true, attributeFilter: ['class'] });
 
                 document.addEventListener('click', e => {
                     const btn = e.target.closest('[data-panel-open]');
