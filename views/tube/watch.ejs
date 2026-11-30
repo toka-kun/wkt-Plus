@@ -84,7 +84,6 @@
         /* 動画の下の再生設定ボタン: サイドバーを閉じているときだけ出す(開いているときは、サイドバーのボタンを使う) */
         .player-bar {
             display: none;
-            position: relative;
             margin-top: 0.75rem;
         }
         .video-container.full .player-bar {
@@ -106,22 +105,17 @@
             border-radius: 0.5rem;
         }
         @media (min-width: 769px) {
-            /* 横長の画面: 押したボタン(data-panel-anchor を付けた枠)の真下に出す */
+            /* 横長の画面(PC): 画面の右下に固定で出す。ボタンの位置に関係なく、画面からはみ出さない */
             .controlPanel {
-                position: absolute;
-                left: 0;
-                right: auto;
-                bottom: auto;
-                top: 100%;
+                top: auto;
+                left: auto;
+                right: 2.5rem;
+                bottom: 2.5rem;
                 transform: none;
-                margin-top: 0.5rem;
                 width: 24rem;
                 max-width: calc(100vw - 1rem);
-                max-height: calc(100vh - 6rem);
-                padding: 1.5rem;
-                border-radius: 0.5rem;
+                max-height: calc(100vh - 5rem);
             }
-            .controlPanel.anchor-right { left: auto; right: 0; }
         }
         .controlPanel.open { display: block; }
         /* 全タブを同じ場所に重ねる → パネルの高さは一番高いタブに揃う (スクロールはしない) */
@@ -259,7 +253,7 @@
                 <audio id="audio" style="display: none;"></audio>
                 <button id="erroreloadButton" class="hidden absolute top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 bg-blue-600 text-white font-semibold py-2 px-4 rounded-xl shadow-lg hover:bg-blue-700 transition">🔄 動画を再読み込み</button>
             </div>
-            <div class="player-bar" data-panel-anchor="left">
+            <div class="player-bar">
                 <button type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="画質・サーバー・再生方法などを変更" class="flex w-full min-h-[44px] flex-col items-center justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-center hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap justify-center gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">通常</span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">画質 </span><span data-chip="qualitySelect" class="min-w-0 truncate font-semibold text-white"></span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">サーバー </span><span data-chip="serverSelect" class="min-w-0 truncate font-semibold text-white"></span></span><span data-flag="loopToggle" class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="min-w-0 truncate font-semibold text-white">ループ</span></span><span data-flag="proxyToggle" class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="min-w-0 truncate font-semibold text-white">プロキシ</span></span></span></button>
             </div>
             <div class="flex items-start mt-4 p-4 bg-gray-800 rounded gap-3">
@@ -667,7 +661,7 @@
 
         <div class="sidebar w-1/4 ml-4" id="sidebar">
             <button id="hideSidebar" class="w-full bg-gray-700 py-2 rounded">▶ サイドバーを隠す</button>
-            <div class="relative mt-4" data-panel-anchor="right"><button id="toggleControlPanel" type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="画質・サーバー・再生方法などを変更" class="flex w-full min-h-[44px] flex-col items-center justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-center hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap justify-center gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">通常</span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">画質 </span><span data-chip="qualitySelect" class="min-w-0 truncate font-semibold text-white"></span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">サーバー </span><span data-chip="serverSelect" class="min-w-0 truncate font-semibold text-white"></span></span><span data-flag="loopToggle" class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="min-w-0 truncate font-semibold text-white">ループ</span></span><span data-flag="proxyToggle" class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="min-w-0 truncate font-semibold text-white">プロキシ</span></span></span></button></div>
+            <div class="mt-4"><button id="toggleControlPanel" type="button" data-panel-open aria-controls="controlPanel" aria-expanded="false" title="画質・サーバー・再生方法などを変更" class="flex w-full min-h-[44px] flex-col items-center justify-center gap-1.5 rounded bg-gray-700 px-4 py-2.5 text-center hover:bg-gray-600 aria-expanded:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span class="inline-flex items-center gap-2 font-semibold"><svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>再生設定</span><span class="flex flex-wrap justify-center gap-1.5 text-xs"><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500"><span class="whitespace-nowrap text-gray-400">再生方法 </span><span class="min-w-0 truncate font-semibold text-white">通常</span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">画質 </span><span data-chip="qualitySelect" class="min-w-0 truncate font-semibold text-white"></span></span><span class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="whitespace-nowrap text-gray-400">サーバー </span><span data-chip="serverSelect" class="min-w-0 truncate font-semibold text-white"></span></span><span data-flag="loopToggle" class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="min-w-0 truncate font-semibold text-white">ループ</span></span><span data-flag="proxyToggle" class="inline-flex max-w-full items-center gap-1 rounded-full bg-gray-900/60 px-2 py-0.5 ring-1 ring-gray-500 hidden"><span class="min-w-0 truncate font-semibold text-white">プロキシ</span></span></span></button></div>
             <%# サイドバーの検索バー。見た目はヘッダーの検索バー(tube.js)と同じ。結果は関連動画の代わりにサイドバー内へ出す (サイドバーを閉じている間は、サイドバームごと隠れる) %>
             <form id="umekomisearchForm" role="search" class="relative mt-4">
                 <input type="text" name="q" id="searchInput" data-wkt-suggest placeholder="検索" aria-label="動画を検索" enterkeyhint="search" autocomplete="off" class="w-full bg-gray-700 text-white" style="height:2.5rem;padding:0 5.25rem 0 1rem;border-radius:9999px">
@@ -1079,11 +1073,10 @@
         // コントロール
         $(document).ready(function() {
             $('#closeControlPanel').click(() => $('#controlPanel').removeClass('open'));
-            // 再生設定パネル: 横長の画面(769px〜)では押したボタンの真下に、スマホでは画面の真ん中に出す。
-            // data-panel-open を付けたボタンで開閉。Esc でも閉じる。ボタンの中のバッジ(いまの設定)も、ここで最新にする。
+            // 再生設定パネル: data-panel-open を付けたボタン(サイドバーのボタン、サイドバーを閉じたときの動画の下のボタン)で開閉。Esc でも閉じる。
+            // 場所は CSS で決める(横長の画面は右下に固定、スマホは画面の真ん中)。ボタンの中のバッジ(いまの設定)も、ここで最新にする。
             (function () {
                 const panel = document.getElementById('controlPanel');
-                const wide = window.matchMedia('(min-width: 769px)');
                 const openers = document.querySelectorAll('[data-panel-open]');
 
                 function refresh() {
@@ -1110,22 +1103,8 @@
                 window.addEventListener('load', refresh); // ページ側の初期設定(保存値の反映)が終わったあとにも更新
                 refresh();
 
-                // サイドバーを開閉するとボタンの場所が変わるので、そのときはパネルを閉じておく
-                const videoContainer = document.getElementById('videoContainer');
-                if (videoContainer) new MutationObserver(() => panel.classList.remove('open')).observe(videoContainer, { attributes: true, attributeFilter: ['class'] });
-
                 document.addEventListener('click', e => {
-                    const btn = e.target.closest('[data-panel-open]');
-                    if (!btn) return;
-                    const host = wide.matches ? btn.closest('[data-panel-anchor]') : document.body;
-                    // 同じ場所で開いている状態で、同じボタンをもう一度押したら閉じる
-                    if (panel.classList.contains('open') && panel.parentElement === host) {
-                        panel.classList.remove('open');
-                        return;
-                    }
-                    host.appendChild(panel);
-                    panel.classList.toggle('anchor-right', host.dataset.panelAnchor === 'right');
-                    panel.classList.add('open');
+                    if (e.target.closest('[data-panel-open]')) panel.classList.toggle('open');
                 });
                 document.addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('open'); });
             })();
