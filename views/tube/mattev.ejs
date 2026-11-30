@@ -37,23 +37,31 @@
             z-index: 10;
         }
         .toolbar.open { right: 0; }
-        /* 再生方法の設定ウィンドウ */
-        .playback-modal {
+        /* 再生設定パネル(動画ページと同じ場所): スマホは画面の真ん中、PC(幅769px以上)は画面の右下に固定 */
+        .playback-panel {
             position: fixed;
-            inset: 0;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
             z-index: 1002;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1rem;
-            background: rgba(0, 0, 0, 0.6);
-        }
-        .playback-modal[hidden] { display: none; }
-        .playback-card {
-            position: relative;
-            width: min(100%, 28rem);
-            max-height: 100%;
+            width: 24rem;
+            max-width: calc(100vw - 1rem);
+            max-height: calc(100vh - 2rem);
+            max-height: calc(100dvh - 2rem);
             overflow-y: auto;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+        }
+        .playback-panel[hidden] { display: none; }
+        @media (min-width: 769px) {
+            .playback-panel {
+                top: auto;
+                left: auto;
+                right: 2.5rem;
+                bottom: 2.5rem;
+                transform: none;
+                max-height: calc(100vh - 5rem);
+            }
         }
         @media (prefers-reduced-motion: reduce) { .toolbar { transition: none; } }
 </style>
@@ -79,9 +87,9 @@
         </div>
 
         <div class="flex justify-center mb-6">
-            <button id="openPlaybackSettings" type="button" aria-haspopup="dialog" class="inline-flex items-center gap-2 px-5 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-300">
+            <button id="openPlaybackSettings" type="button" aria-haspopup="dialog" aria-controls="playbackModal" aria-expanded="false" class="inline-flex items-center gap-2 px-5 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-300">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
-                再生方法を変更
+                再生設定
             </button>
         </div>
         
@@ -112,38 +120,36 @@
         </div>
     </div>
 
-    <div id="playbackModal" class="playback-modal" role="dialog" aria-modal="true" aria-labelledby="playbackTitle" hidden>
-        <div class="playback-card bg-gray-900 text-white p-6 rounded-lg shadow-lg border border-gray-700">
-            <button id="closePlayback" type="button" aria-label="閉じる" class="absolute top-2 right-2 text-gray-400 hover:text-white text-2xl">×</button>
-            <h2 id="playbackTitle" class="text-lg font-semibold mb-3">再生方法の変更</h2>
-            <p class="mb-4 text-gray-300">動画のデフォルトの再生方法を設定できます。埋め込みで見れるなら埋め込みで見た方が良いですよ。</p>
-            <p class="mb-4 text-gray-300">現在の再生方法: <span id="currentMode" class="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-sm font-semibold">通常</span></p>
-            <div class="mb-4">
-                <div class="flex flex-col gap-1">
-                    <label class="flex items-start gap-2 py-1 px-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors has-[:checked]:bg-blue-500/10 has-[:checked]:ring-1 has-[:checked]:ring-blue-500">
-                        <input type="radio" name="playbackMode" value="normal" class="mt-1 accent-blue-500" checked>
-                        <div>
-                            <strong>通常</strong> - ストリームURLを用いて再生します。最初のデフォルト設定で、ほとんどの人が使用できます。
-                        </div>
-                    </label>
-                    <label class="flex items-start gap-2 py-1 px-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors has-[:checked]:bg-blue-500/10 has-[:checked]:ring-1 has-[:checked]:ring-blue-500">
-                        <input type="radio" name="playbackMode" value="edu" class="mt-1 accent-blue-500">
-                        <div>
-                            <strong>Education</strong> - YouTubeEducationを埋め込んで再生を行います。一部の人が使用できます。
-                            <a href="/wkt/yt/edu/<%= videoId %>" class="text-blue-500 underline" target="_blank">再生できるか確かめる</a>。
-                        </div>
-                    </label>
-                    <label class="flex items-start gap-2 py-1 px-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors has-[:checked]:bg-blue-500/10 has-[:checked]:ring-1 has-[:checked]:ring-blue-500">
-                        <input type="radio" name="playbackMode" value="nocookie" class="mt-1 accent-blue-500">
-                        <div>
-                            <strong>Nocookie</strong> - YouTube-Nocookieを埋め込んで再生を行います。こちらも一部の人が使用できます。
-                            <a href="/wkt/yt/nocookie/<%= videoId %>" class="text-blue-500 underline" target="_blank">再生できるか確かめる</a>。
-                        </div>
-                    </label>
-                </div>
+    <div id="playbackModal" class="playback-panel bg-gray-900 text-white shadow-lg border border-gray-700" role="dialog" aria-labelledby="playbackTitle" hidden>
+        <button id="closePlayback" type="button" aria-label="閉じる" class="absolute top-2 right-2 text-gray-400 hover:text-white text-2xl">×</button>
+        <h2 id="playbackTitle" class="text-lg font-semibold mb-3">再生設定</h2>
+        <p class="mb-4 text-gray-300">動画のデフォルトの再生方法を設定できます。埋め込みで見れるなら埋め込みで見た方が良いですよ。</p>
+        <p class="mb-4 text-gray-300">現在の再生方法: <span id="currentMode" class="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-sm font-semibold">通常</span></p>
+        <div class="mb-4">
+            <div class="flex flex-col gap-1">
+                <label class="flex items-start gap-2 py-1 px-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors has-[:checked]:bg-blue-500/10 has-[:checked]:ring-1 has-[:checked]:ring-blue-500">
+                    <input type="radio" name="playbackMode" value="normal" class="mt-1 accent-blue-500" checked>
+                    <div>
+                        <strong>通常</strong> - ストリームURLを用いて再生します。最初のデフォルト設定で、ほとんどの人が使用できます。
+                    </div>
+                </label>
+                <label class="flex items-start gap-2 py-1 px-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors has-[:checked]:bg-blue-500/10 has-[:checked]:ring-1 has-[:checked]:ring-blue-500">
+                    <input type="radio" name="playbackMode" value="edu" class="mt-1 accent-blue-500">
+                    <div>
+                        <strong>Education</strong> - YouTubeEducationを埋め込んで再生を行います。一部の人が使用できます。
+                        <a href="/wkt/yt/edu/<%= videoId %>" class="text-blue-500 underline" target="_blank">再生できるか確かめる</a>。
+                    </div>
+                </label>
+                <label class="flex items-start gap-2 py-1 px-1.5 -mx-1.5 rounded-md cursor-pointer transition-colors has-[:checked]:bg-blue-500/10 has-[:checked]:ring-1 has-[:checked]:ring-blue-500">
+                    <input type="radio" name="playbackMode" value="nocookie" class="mt-1 accent-blue-500">
+                    <div>
+                        <strong>Nocookie</strong> - YouTube-Nocookieを埋め込んで再生を行います。こちらも一部の人が使用できます。
+                        <a href="/wkt/yt/nocookie/<%= videoId %>" class="text-blue-500 underline" target="_blank">再生できるか確かめる</a>。
+                    </div>
+                </label>
             </div>
-            <button id="saveSettings" type="button" class="w-full bg-gray-700 py-2 hover:text-white p-2 rounded mb-2">💾 設定を保存</button>
         </div>
+        <button id="saveSettings" type="button" class="w-full bg-gray-700 py-2 hover:text-white p-2 rounded mb-2">💾 設定を保存</button>
     </div>
 
     <script>
@@ -209,18 +215,20 @@ const openPlaybackBtn = document.getElementById('openPlaybackSettings');
 const MODE_NAMES = { normal: '通常', edu: 'Education', nocookie: 'Nocookie' };
 function closePlaybackModal() {
     playbackModal.hidden = true;
+    openPlaybackBtn.setAttribute('aria-expanded', 'false');
     openPlaybackBtn.focus();
 }
 openPlaybackBtn.addEventListener('click', () => {
+    if (!playbackModal.hidden) { closePlaybackModal(); return; } // 開いているときにもう一度押したら閉じる
     const m = (document.cookie.match(/(?:^|; )playbackMode=([^;]*)/) || [])[1];
     const mode = MODE_NAMES[m] ? m : 'normal';
     document.querySelector(`input[name="playbackMode"][value="${mode}"]`).checked = true;
     document.getElementById('currentMode').textContent = MODE_NAMES[mode];
     playbackModal.hidden = false;
+    openPlaybackBtn.setAttribute('aria-expanded', 'true');
     document.querySelector('input[name="playbackMode"]:checked').focus();
 });
 document.getElementById('closePlayback').addEventListener('click', closePlaybackModal);
-playbackModal.addEventListener('click', (e) => { if (e.target === playbackModal) closePlaybackModal(); });
 document.getElementById('saveSettings').addEventListener('click', () => {
     const mode = document.querySelector('input[name="playbackMode"]:checked').value;
     document.cookie = `playbackMode=${mode}; path=/; max-age=31536000`;
@@ -271,7 +279,7 @@ function showTutorial() {
     document.getElementById('skipBtn0').addEventListener('click', function() {
         localStorage.setItem('tutorialCompleted', 'true');
         tutorialOverlay.remove();
-        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「コントロール」ボタンからいつでも行えます。");
+        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「再生設定」ボタンからいつでも行えます。");
         showerrorMessage("動画の取得に失敗しました");
     });
 }
@@ -325,14 +333,14 @@ async function showPlaybackSettings(iframeurl, mode) {
         } else {
           localStorage.setItem('tutorialCompleted', 'true');
           settingsOverlay.remove();
-          showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「コントロール」ボタンからいつでも行えます。");
+          showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「再生設定」ボタンからいつでも行えます。");
           showerrorMessage("動画の取得に失敗しました");
         }
     });
     document.getElementById('skipBtn').addEventListener('click', function() {
         localStorage.setItem('tutorialCompleted', 'true');
         settingsOverlay.remove();
-        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「コントロール」ボタンからいつでも行えます。");
+        showMessage("再生方法をNormalに設定しました。<br>再生方法の変更は「再生設定」ボタンからいつでも行えます。");
         showerrorMessage("動画の取得に失敗しました");
     });
 }
