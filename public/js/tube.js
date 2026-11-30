@@ -11,7 +11,7 @@ window.wktHeader = function () {
     s.insertAdjacentHTML("beforebegin", `<header class="wkt-hdr">
         <div class="wkt-hdr-left"></div>
         <form action="/wkt/s" method="get" class="relative" id="searchForm">
-            <input type="text" name="q" id="searchbox" placeholder="検索" aria-label="検索" class="searchbox w-full bg-gray-700 text-white" style="height:2.5rem;padding:0 5.25rem 0 1rem;border-radius:9999px">
+            <input type="text" name="q" id="searchbox" placeholder="検索" required pattern=".*[^ &#12288;].*" title="空白だけでは検索できません" aria-label="検索" class="searchbox w-full bg-gray-700 text-white" style="height:2.5rem;padding:0 5.25rem 0 1rem;border-radius:9999px">
             <button type="button" id="clearBtn" aria-label="検索欄を消す" class="absolute top-1/2 -translate-y-1/2 flex items-center justify-center h-6 w-6 rounded-full hover:bg-gray-400 text-white text-lg leading-none hidden" style="right:2.75rem">×</button>
             <button type="submit" class="wkt-search-btn" aria-label="検索"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
         </form>
@@ -174,39 +174,39 @@ html.wkt-open{overflow:hidden}
 })();
 
 $(function () {
-    $('#searchbox').autocomplete({
-        source: function (request, response) {
-            let searchTerm = request.term.trim();
-            if (searchTerm.length > 0) {
-                $.ajax({
-                    url: '/wkt/back/suggest',
-                    data: { keyword: searchTerm },
-                    success: function (data) {
-                        response(data.length > 0 ? data : getSearchHistory());
-                    }
-                });
-            } else {
-                response(getSearchHistory());
-            }
-        },
-        delay: 1,
-        minLength: 0,
-        select: function (event, ui) {
-            $('#searchbox').val(ui.item.value);
-            $('#searchForm')[0].requestSubmit();
-        }
-    });
     function getSearchHistory() {
         let history = JSON.parse(localStorage.getItem('searchHistory')) || [];
         return history;
     }
-    $('#searchbox').on('focus', function () {
-        const q = document.getElementById('searchbox').value;
-        if(q){
-          $(this).autocomplete('search', q);
-        }else{
-          $(this).autocomplete('search', '');
-        }
+    // ヘッダーの検索欄(#searchbox)と、動画ページのサイドバーの検索欄(属性 data-wkt-suggest)で、同じサジェストを出す
+    $('#searchbox, [data-wkt-suggest]').each(function () {
+        const box = $(this);
+        const form = this.form;
+        box.autocomplete({
+            source: function (request, response) {
+                let searchTerm = request.term.trim();
+                if (searchTerm.length > 0) {
+                    $.ajax({
+                        url: '/wkt/back/suggest',
+                        data: { keyword: searchTerm },
+                        success: function (data) {
+                            response(data.length > 0 ? data : getSearchHistory());
+                        }
+                    });
+                } else {
+                    response(getSearchHistory());
+                }
+            },
+            delay: 1,
+            minLength: 0,
+            select: function (event, ui) {
+                box.val(ui.item.value);
+                form.requestSubmit();
+            }
+        });
+        box.on('focus', function () {
+            box.autocomplete('search', box.val());
+        });
     });
 });
 
