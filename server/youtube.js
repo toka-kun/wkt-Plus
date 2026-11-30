@@ -189,6 +189,8 @@ async function infoGet(id) {
 // 画面は従来形式の Playlist を前提に作られているため、ここで従来形式に直す。
 // (実データ: 1行目 ["チャンネル名","プレイリスト"]、バッジ "2,580 本の動画"、遷移先の videoId = 先頭の動画)
 function toSearchResult(item) {
+  // 新形式(LockupView)の動画: 従来の動画と同じ形に直さないと、画面(type が Video で終わるものだけ表示)に出ない
+  if (item?.type === 'LockupView' && item.content_type === 'VIDEO') return lockupVideoToClassic(item) || item;
   if (item?.type !== 'LockupView' || item.content_type !== 'PLAYLIST' || !item.content_id) return item;
 
   const rows = item.metadata?.metadata?.metadata_rows || [];
@@ -208,6 +210,54 @@ function toSearchResult(item) {
     endpoint: { payload: { videoId: item.renderer_context?.command_context?.on_tap?.payload?.videoId || '' } },
     first_videos: [],
     video_count: { text: count }
+  };
+}
+
+// 新形式(LockupView)の動画を、画面が使う従来の動画(CompactVideo)と同じ形に直す。
+// 関連動画と検索結果の両方で使う。動画IDが取れないときは null。
+function lockupVideoToClassic(item) {
+  // チャンネル名・視聴回数・投稿日時は、並び順ではなく中身で見分ける(コラボ動画は行の並びが違う)
+  const meta = parseLockupMeta(item);
+  const channelName = meta.channelName;
+  const publishedText = meta.published;
+  const viewCountText = withViewsUnit(meta.views);
+  const videoId = item.content_id
+    || item.renderer_context?.command_context?.on_tap?.payload?.videoId
+    || null;
+
+  if (!videoId) return null;
+
+  const channelId = item.metadata?.image?.renderer_context?.command_context?.on_tap?.payload?.browseId || '';
+  const channelThumbUrl = item.metadata?.image?.avatar?.image?.[0]?.url || '';
+
+  // 動画の長さ: youtubei.js 18.2 以降の LockupView#duration を先に使い、取れなければ自前で探す
+  let durationText = '';
+  try { durationText = item.duration?.text || ''; } catch (_) {}
+  if (!durationText) {
+    for (const overlay of (item.content_image?.overlays || [])) {
+      for (const badge of (overlay.badges || [])) {
+        if (badge.text && /^\d/.test(badge.text)) {
+          durationText = badge.text;
+          break;
+        }
+      }
+      if (durationText) break;
+    }
+  }
+
+  return {
+    type: 'CompactVideo',
+    id: videoId,
+    title: { text: item.metadata?.title?.text || '' },
+    author: {
+      id: channelId,
+      name: channelName,
+      thumbnails: channelThumbUrl ? [{ url: channelThumbUrl }] : []
+    },
+    duration: durationText ? { text: durationText } : null,
+    view_count: { text: viewCountText },
+    published: publishedText ? { text: publishedText } : null,
+    ...(lockupIsLive(item) ? { isLive: true } : {})
   };
 }
 
@@ -567,47 +617,7 @@ function normalizeWatchNextFeed(rawFeed) {
       return playlist && playlist.type === 'Playlist' ? playlist : null;
     }
 
-    if (item.content_type !== 'VIDEO') return null;
-
-    // チャンネル名・視聴回数・投稿日時は、並び順ではなく中身で見分ける(コラボ動画は行の並びが違う)
-    const meta = parseLockupMeta(item);
-    const channelName = meta.channelName;
-    const publishedText = meta.published;
-    const viewCountText = withViewsUnit(meta.views);
-    const videoId = item.content_id
-      || item.renderer_context?.command_context?.on_tap?.payload?.videoId
-      || null;
-
-    if (!videoId) return null;
-
-    const channelId = item.metadata?.image?.renderer_context?.command_context?.on_tap?.payload?.browseId || '';
-    const channelThumbUrl = item.metadata?.image?.avatar?.image?.[0]?.url || '';
-
-    let durationText = '';
-    for (const overlay of (item.content_image?.overlays || [])) {
-      for (const badge of (overlay.badges || [])) {
-        if (badge.text && /^\d/.test(badge.text)) {
-          durationText = badge.text;
-          break;
-        }
-      }
-      if (durationText) break;
-    }
-
-    return {
-      type: 'CompactVideo',
-      id: videoId,
-      title: { text: item.metadata?.title?.text || '' },
-      author: {
-        id: channelId,
-        name: channelName,
-        thumbnails: channelThumbUrl ? [{ url: channelThumbUrl }] : []
-      },
-      duration: durationText ? { text: durationText } : null,
-      view_count: { text: viewCountText },
-      published: publishedText ? { text: publishedText } : null,
-      ...(lockupIsLive(item) ? { isLive: true } : {})
-    };
+    return item.content_type === 'VIDEO' ? lockupVideoToClassic(item) : null;
   }).filter(Boolean);
 }
 
