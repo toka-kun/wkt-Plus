@@ -305,6 +305,10 @@
                     const fps = fpsMatch ? Math.round(Number(fpsMatch[1])) : 0; // 59.94 → 60 のように丸める
                     const height = resMatch ? Number(resMatch[1]) : 0;
                     const bitrate = bwMatch ? Number(bwMatch[1]) : 0;
+                    // 映像のコーデックが無い(音声だけの)バリアントは画質に含めない。CODECS が無い場合は判断できないので残す
+                    const codecsMatch = /CODECS="([^"]*)"/.exec(line);
+                    const hasVideoCodec = !codecsMatch || /avc1|hvc1|hev1|vp0?9|av01/.test(codecsMatch[1]);
+                    if (!hasVideoCodec) return;
                     list.push({
                         name: height ? `${height}p${fps || ''}` : `${Math.round(bitrate / 1000)}kbps`, // 例: 1080p60
                         url: new URL(uri.trim(), base).href,
