@@ -113,7 +113,7 @@
             max-width: calc(100vw - 1rem);
             max-height: calc(100vh - 2rem);
             max-height: calc(100dvh - 2rem);
-            overflow-y: auto;
+            overflow: hidden;
             padding: 1.5rem;
             border-radius: 0.5rem;
         }
@@ -131,7 +131,10 @@
                 overflow: visible;
             }
         }
-        .controlPanel.open { display: block; }
+        .controlPanel.open { display: flex; flex-direction: column; }
+        /* パネルの高さが画面に収まらないとき(スマホ)は、タブと×は動かさず、中身(.tab-stack)だけをスクロールする */
+        .controlPanel .tab-header { flex-shrink: 0; }
+        .controlPanel .tab-stack { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4b5563 transparent; }
         /* 全タブを同じ場所に重ねる → パネルの高さは一番高いタブに揃う (スクロールはしない) */
         .controlPanel .tab-stack { display: grid; grid-template-columns: minmax(0, 1fr); }
         .controlPanel .tab-stack > .tab-content {
