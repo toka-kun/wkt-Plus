@@ -301,10 +301,12 @@
                     if (!uri) return;
                     const resMatch = /RESOLUTION=\d+x(\d+)/.exec(line);
                     const bwMatch = /BANDWIDTH=(\d+)/.exec(line);
+                    const fpsMatch = /FRAME-RATE=([\d.]+)/.exec(line);
+                    const fps = fpsMatch ? Math.round(Number(fpsMatch[1])) : 0; // 59.94 → 60 のように丸める
                     const height = resMatch ? Number(resMatch[1]) : 0;
                     const bitrate = bwMatch ? Number(bwMatch[1]) : 0;
                     list.push({
-                        name: height ? `${height}p` : `${Math.round(bitrate / 1000)}kbps`,
+                        name: height ? `${height}p${fps || ''}` : `${Math.round(bitrate / 1000)}kbps`, // 例: 1080p60
                         url: new URL(uri.trim(), base).href,
                         height,
                         bitrate
