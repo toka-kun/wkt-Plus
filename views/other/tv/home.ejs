@@ -320,6 +320,16 @@
             }
         }
 
+        // 画質も音声も選べない時は、歯車(設定)ボタンを隠す
+        function updateSettingsButton(dp) {
+            const button = dp.container.querySelector('.dplayer-setting');
+            if (!button) return;
+            const quality = dp.options.video.quality;
+            const hasQuality = Array.isArray(quality) && quality.length >= 2;
+            const audioCount = dp.plugins.hls && dp.plugins.hls.audioTracks ? dp.plugins.hls.audioTracks.length : 0;
+            button.style.display = (hasQuality || audioCount >= 2) ? '' : 'none';
+        }
+
         // --- 音声選択(DPlayerの歯車メニュー「音声」の中に、hls.jsの全音声トラックを並べる) ---
         function bindAudioMenu(dp, audioState) {
             const hls = dp.plugins.hls;
@@ -330,6 +340,12 @@
             const panel = dp.container.querySelector('.dplayer-setting-audio-panel');
             const audioValue = dp.container.querySelector('.dplayer-setting-audio .dplayer-label-value');
             if (!panel || !audioValue) return;
+
+            // DPlayer 標準は、音声を切り替えるたびに「主音声／副音声」の文字を書き込む。
+            // 表示はこちらで行うため、文字の書き込みだけ止める(保持する値は従来どおり更新する)
+            dp.setting.setCurrentAudio = (audio) => {
+                dp.setting.currentAudio = audio;
+            };
 
             // DPlayer 標準の「主音声／副音声」の2項目は、自前の一覧に置き換える。
             // 見た目(チェック印を含む)は、元の項目を複製して使う
@@ -345,7 +361,8 @@
                 if (audioState.selected !== null && audioState.selected < hls.audioTracks.length) {
                     return audioState.selected;
                 }
-                return hls.audioTrack;
+                // hls.js は読み込み直後に -1 を返すことがあるため、その場合は先頭(既定)を表示する
+                return hls.audioTrack >= 0 ? hls.audioTrack : 0;
             };
 
             const render = () => {
@@ -378,6 +395,10 @@
             // DPlayer 側の処理の後に登録されるため、ここで最後に上書きされる
             hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, () => {
                 applySelected();
+                render();
+                updateSettingsButton(dp);
+            });
+            hls.on(window.Hls.Events.AUDIO_TRACK_SWITCHED, () => {
                 render();
             });
 
@@ -511,12 +532,14 @@
                     bindVideo();
                     bindHlsEvents();
                     bindAudioMenu(dp, audioState);
+                    updateSettingsButton(dp);
                     refreshSubtitle();
                 });
 
                 bindVideo();
                 bindHlsEvents();
                 bindAudioMenu(dp, audioState);
+                updateSettingsButton(dp);
                 refreshSubtitle();
             } else if (useFallback) {
                 // ページ表示時に開始した一度きりの取得結果を、再生のたびに再利用する。
