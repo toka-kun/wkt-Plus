@@ -320,6 +320,71 @@
             }
         }
 
+        // --- 音声選択(DPlayerの歯車メニュー「音声」の中に、hls.jsの全音声トラックを並べる) ---
+        function bindAudioMenu(dp, audioState) {
+            const hls = dp.plugins.hls;
+            if (!hls || !window.Hls || audioState.boundHls === hls) return;
+            audioState.boundHls = hls;
+
+            const settingBox = dp.template.settingBox;
+            const panel = dp.container.querySelector('.dplayer-setting-audio-panel');
+            const audioValue = dp.container.querySelector('.dplayer-setting-audio .dplayer-label-value');
+            if (!panel || !audioValue) return;
+
+            // DPlayer 標準の「主音声／副音声」の2項目は、自前の一覧に置き換える。
+            // 見た目(チェック印を含む)は、元の項目を複製して使う
+            const originalItems = panel.querySelectorAll('.dplayer-setting-audio-item');
+            const template = originalItems[0].cloneNode(true);
+            template.classList.remove('dplayer-setting-audio-current');
+            originalItems.forEach((el) => el.remove());
+
+            const trackName = (track, i) => track.name || track.lang || `音声 ${i + 1}`;
+
+            // 選択中の番号: 自分で選んだものを優先し、無ければ hls.js の既定
+            const currentIndex = () => {
+                if (audioState.selected !== null && audioState.selected < hls.audioTracks.length) {
+                    return audioState.selected;
+                }
+                return hls.audioTrack;
+            };
+
+            const render = () => {
+                const tracks = hls.audioTracks || [];
+                const current = currentIndex();
+                panel.querySelectorAll('.dplayer-setting-audio-item').forEach((el) => el.remove());
+                tracks.forEach((track, i) => {
+                    const item = template.cloneNode(true);
+                    item.classList.toggle('dplayer-setting-audio-current', i === current);
+                    item.querySelector('.dplayer-label').textContent = trackName(track, i);
+                    item.addEventListener('click', () => {
+                        audioState.selected = i;
+                        hls.audioTrack = i;
+                        settingBox.classList.remove('dplayer-setting-box-audio');
+                        render();
+                    });
+                    panel.appendChild(item);
+                });
+                settingBox.style.setProperty('--audio-length', String(tracks.length));
+                if (tracks[current]) audioValue.textContent = trackName(tracks[current], current);
+            };
+
+            // 画質切り替えの直後は、DPlayer が主音声／副音声へ戻すことがあるので、自分の選択を再適用する
+            const applySelected = () => {
+                if (audioState.selected !== null && audioState.selected < hls.audioTracks.length) {
+                    hls.audioTrack = audioState.selected;
+                }
+            };
+
+            // DPlayer 側の処理の後に登録されるため、ここで最後に上書きされる
+            hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+                applySelected();
+                render();
+            });
+
+            applySelected();
+            render();
+        }
+
         // 動画再生のロジック
         async function playMedia(hlsUrl, fallbackVideoId, playlistId) {
             const myToken = ++playToken;
@@ -440,15 +505,18 @@
                     }
                 };
 
-                // 画質切り替えが終わったら、字幕の連動をつなぎ直す
+                // 画質切り替えが終わったら、字幕と音声の連動をつなぎ直す
+                const audioState = { selected: null, boundHls: null };
                 dp.on('quality_end', () => {
                     bindVideo();
                     bindHlsEvents();
+                    bindAudioMenu(dp, audioState);
                     refreshSubtitle();
                 });
 
                 bindVideo();
                 bindHlsEvents();
+                bindAudioMenu(dp, audioState);
                 refreshSubtitle();
             } else if (useFallback) {
                 // ページ表示時に開始した一度きりの取得結果を、再生のたびに再利用する。
@@ -497,6 +565,10 @@
         .custom-scrollbar::-webkit-scrollbar-thumb {
             background-color: rgba(75, 85, 99, 1); 
             border-radius: 10px;
+        }
+        /* 音声の件数に合わせて、設定パネルの表示の高さを変える(DPlayer の標準は2項目分の固定値) */
+        .dplayer .dplayer-setting-box.dplayer-setting-box-audio {
+            clip-path: inset(calc(100% - (30px * var(--audio-length, 2)) - 54px) 0 0 round 7px) !important;
         }
     </style>
 </body>
