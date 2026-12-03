@@ -99,6 +99,7 @@
         let currentPlayer = null; // DPlayerのインスタンス
         let currentSelectedItem = null; // 現在選択中のチャンネル情報
         let currentPlayMode = localStorage.getItem('tv_play_mode') || 'hls'; // 'hls' または 'education'
+        let playToken = 0; // 再生のたびに増やし、古い再生の処理が後から画面を上書きしないようにする
 
         // ページを開いたときに一度だけ取得し、このページ内のYouTube再生で共有する。
         // ページを再読み込み／新規表示するとスクリプトが再実行され、最新値を取得し直す。
@@ -283,8 +284,135 @@
         // 初期表示時にUI選択状態を同期
         updatePlayModeUI();
 
+        // 複数画質のm3u8(マスタープレイリスト)なら、画質ごとのURLの一覧を返す。取得できなければ空配列
+        async function fetchQualityList(url) {
+            try {
+                const response = await fetch(url);
+                if (!response.ok) return [];
+                const text = await response.text();
+                if (!text.includes('#EXT-X-STREAM-INF')) return [];
+
+                const base = new URL(url);
+                const lines = text.split(/\r?\n/);
+                const list = [];
+                lines.forEach((line, i) => {
+                    if (!line.startsWith('#EXT-X-STREAM-INF')) return;
+                    const uri = lines.slice(i + 1).find(l => l.trim() !== '' && !l.startsWith('#'));
+                    if (!uri) return;
+                    const resMatch = /RESOLUTION=\d+x(\d+)/.exec(line);
+                    const bwMatch = /BANDWIDTH=(\d+)/.exec(line);
+                    const fpsMatch = /FRAME-RATE=([\d.]+)/.exec(line);
+                    const fps = fpsMatch ? Math.round(Number(fpsMatch[1])) : 0; // 59.94 → 60 のように丸める
+                    const height = resMatch ? Number(resMatch[1]) : 0;
+                    const bitrate = bwMatch ? Number(bwMatch[1]) : 0;
+                    // 映像のコーデックが無い(音声だけの)バリアントは画質に含めない。CODECS が無い場合は判断できないので残す
+                    const codecsMatch = /CODECS="([^"]*)"/.exec(line);
+                    const hasVideoCodec = !codecsMatch || /avc1|hvc1|hev1|vp0?9|av01/.test(codecsMatch[1]);
+                    if (!hasVideoCodec) return;
+                    list.push({
+                        name: height ? `${height}p${fps || ''}` : `${Math.round(bitrate / 1000)}kbps`, // 例: 1080p60
+                        url: new URL(uri.trim(), base).href,
+                        height,
+                        bitrate
+                    });
+                });
+                // 高画質順に並べる
+                return list.sort((a, b) => (b.height - a.height) || (b.bitrate - a.bitrate));
+            } catch (error) {
+                console.error('Failed to fetch quality list:', error);
+                return [];
+            }
+        }
+
+        // 画質も音声も選べない時は、歯車(設定)ボタンを隠す
+        function updateSettingsButton(dp) {
+            const button = dp.container.querySelector('.dplayer-setting');
+            if (!button) return;
+            const quality = dp.options.video.quality;
+            const hasQuality = Array.isArray(quality) && quality.length >= 2;
+            const audioCount = dp.plugins.hls && dp.plugins.hls.audioTracks ? dp.plugins.hls.audioTracks.length : 0;
+            button.style.display = (hasQuality || audioCount >= 2) ? '' : 'none';
+        }
+
+        // --- 音声選択(DPlayerの歯車メニュー「音声」の中に、hls.jsの全音声トラックを並べる) ---
+        function bindAudioMenu(dp, audioState) {
+            const hls = dp.plugins.hls;
+            if (!hls || !window.Hls || audioState.boundHls === hls) return;
+            audioState.boundHls = hls;
+
+            const settingBox = dp.template.settingBox;
+            const panel = dp.container.querySelector('.dplayer-setting-audio-panel');
+            const audioValue = dp.container.querySelector('.dplayer-setting-audio .dplayer-label-value');
+            if (!panel || !audioValue) return;
+
+            // DPlayer 標準は、音声を切り替えるたびに「主音声／副音声」の文字を書き込む。
+            // 表示はこちらで行うため、文字の書き込みだけ止める(保持する値は従来どおり更新する)
+            dp.setting.setCurrentAudio = (audio) => {
+                dp.setting.currentAudio = audio;
+            };
+
+            // DPlayer 標準の「主音声／副音声」の2項目は、自前の一覧に置き換える。
+            // 見た目(チェック印を含む)は、元の項目を複製して使う
+            const originalItems = panel.querySelectorAll('.dplayer-setting-audio-item');
+            const template = originalItems[0].cloneNode(true);
+            template.classList.remove('dplayer-setting-audio-current');
+            originalItems.forEach((el) => el.remove());
+
+            const trackName = (track, i) => track.name || track.lang || `音声 ${i + 1}`;
+
+            // 選択中の番号: 自分で選んだものを優先し、無ければ hls.js の既定
+            const currentIndex = () => {
+                if (audioState.selected !== null && audioState.selected < hls.audioTracks.length) {
+                    return audioState.selected;
+                }
+                // hls.js は読み込み直後に -1 を返すことがあるため、その場合は先頭(既定)を表示する
+                return hls.audioTrack >= 0 ? hls.audioTrack : 0;
+            };
+
+            const render = () => {
+                const tracks = hls.audioTracks || [];
+                const current = currentIndex();
+                panel.querySelectorAll('.dplayer-setting-audio-item').forEach((el) => el.remove());
+                tracks.forEach((track, i) => {
+                    const item = template.cloneNode(true);
+                    item.classList.toggle('dplayer-setting-audio-current', i === current);
+                    item.querySelector('.dplayer-label').textContent = trackName(track, i);
+                    item.addEventListener('click', () => {
+                        audioState.selected = i;
+                        hls.audioTrack = i;
+                        settingBox.classList.remove('dplayer-setting-box-audio');
+                        render();
+                    });
+                    panel.appendChild(item);
+                });
+                settingBox.style.setProperty('--audio-length', String(tracks.length));
+                if (tracks[current]) audioValue.textContent = trackName(tracks[current], current);
+            };
+
+            // 画質切り替えの直後は、DPlayer が主音声／副音声へ戻すことがあるので、自分の選択を再適用する
+            const applySelected = () => {
+                if (audioState.selected !== null && audioState.selected < hls.audioTracks.length) {
+                    hls.audioTrack = audioState.selected;
+                }
+            };
+
+            // DPlayer 側の処理の後に登録されるため、ここで最後に上書きされる
+            hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+                applySelected();
+                render();
+                updateSettingsButton(dp);
+            });
+            hls.on(window.Hls.Events.AUDIO_TRACK_SWITCHED, () => {
+                render();
+            });
+
+            applySelected();
+            render();
+        }
+
         // 動画再生のロジック
         async function playMedia(hlsUrl, fallbackVideoId, playlistId) {
+            const myToken = ++playToken;
             if (currentPlayer) {
                 currentPlayer.destroy();
                 currentPlayer = null;
@@ -313,17 +441,27 @@
             }
 
             if (useHls) {
+                // 複数画質のm3u8なら、画質の一覧を DPlayer の video.quality に渡す(DPlayer標準の設定メニューで切り替え)
+                const variants = await fetchQualityList(hlsUrl);
+                if (myToken !== playToken) return; // 取得中に別の動画が選ばれた場合は中断
+
                 playerContainer.innerHTML = `<div id="dplayer" class="w-full h-full"></div>`;
+
+                const videoOption = { url: hlsUrl, type: 'hls' };
+                if (variants.length >= 2) {
+                    videoOption.quality = [
+                        { name: '自動', url: hlsUrl, type: 'hls' },
+                        ...variants.map(v => ({ name: v.name, url: v.url, type: 'hls' }))
+                    ];
+                    videoOption.defaultQuality = 0; // 最初は「自動」
+                }
 
                 currentPlayer = new DPlayer({
                     container: document.getElementById('dplayer'),
                     live: true,
                     autoplay: true,
                     lang: 'ja',
-                    video: {
-                        url: hlsUrl,
-                        type: 'hls'
-                    },
+                    video: videoOption,
                     subtitle: {
                         // 字幕ボタン(オン/オフ)を出すための指定。
                         // 'webvtt' だと video に crossorigin 属性と空の<track>が付くため、副作用のない 'aribb24' を使う。
@@ -333,12 +471,12 @@
                 });
 
                 // --- DPlayerの字幕ボタンと hls.js の字幕/キャプショントラックを連動 ---
+                // 画質を切り替えると hls.js と video が作り直されることがあるため、都度 dp.plugins.hls / dp.video を取り直す
                 const dp = currentPlayer;
-                const hls = dp.plugins.hls;
-                const video = dp.video;
                 const isSubtitleOn = () => !!dp.user.get('subtitle');
 
                 const setSubtitle = (show) => {
+                    const hls = dp.plugins.hls;
                     if (hls) {
                         // マニフェスト内の字幕トラック(EXT-X-MEDIA TYPE=SUBTITLES)。未選択なら DEFAULT 指定、無ければ先頭を選ぶ
                         if (show && hls.subtitleTrack === -1 && hls.subtitleTracks && hls.subtitleTracks.length) {
@@ -349,7 +487,7 @@
                     }
                     // 映像内蔵のキャプション(CEA-608/708)や、hls.jsを使わない再生(Safari標準)の字幕トラック
                     let shown = false;
-                    for (const t of Array.from(video.textTracks)) {
+                    for (const t of Array.from(dp.video.textTracks)) {
                         if (t.kind === 'captions' || (!hls && t.kind === 'subtitles')) {
                             t.mode = (show && !shown) ? 'showing' : 'hidden';
                             if (show) shown = true;
@@ -362,25 +500,55 @@
 
                 // 字幕データがあるときだけ字幕ボタンを表示する
                 const subtitleBtn = dp.container.querySelector('.dplayer-subtitle-btn');
-                const hasSubtitle = () =>
-                    !!(hls && hls.subtitleTracks && hls.subtitleTracks.length) ||
-                    Array.from(video.textTracks).some((t) => t.kind === 'captions' || t.kind === 'subtitles');
+                const hasSubtitle = () => {
+                    const hls = dp.plugins.hls;
+                    return !!(hls && hls.subtitleTracks && hls.subtitleTracks.length) ||
+                        Array.from(dp.video.textTracks).some((t) => t.kind === 'captions' || t.kind === 'subtitles');
+                };
 
                 // トラックは再生開始後に追加されるので、追加・更新のたびにボタンの表示とオン/オフ状態を反映し直す
                 const refreshSubtitle = () => {
                     if (subtitleBtn) subtitleBtn.style.display = hasSubtitle() ? '' : 'none';
                     setSubtitle(isSubtitleOn());
                 };
-                video.textTracks.addEventListener('addtrack', refreshSubtitle);
-                video.textTracks.addEventListener('removetrack', refreshSubtitle);
-                if (hls && window.Hls) {
-                    hls.on(window.Hls.Events.MANIFEST_PARSED, refreshSubtitle);
-                    hls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, refreshSubtitle);
-                }
+
+                // video の textTracks は video 要素ごとに1回だけ付ける
+                let boundVideo = null;
+                const bindVideo = () => {
+                    if (dp.video === boundVideo) return;
+                    boundVideo = dp.video;
+                    boundVideo.textTracks.addEventListener('addtrack', refreshSubtitle);
+                    boundVideo.textTracks.addEventListener('removetrack', refreshSubtitle);
+                };
+
+                // hls.js のイベントは、hls.js を作り直すたびに付け直す
+                const bindHlsEvents = () => {
+                    const hls = dp.plugins.hls;
+                    if (hls && window.Hls) {
+                        hls.on(window.Hls.Events.MANIFEST_PARSED, refreshSubtitle);
+                        hls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, refreshSubtitle);
+                    }
+                };
+
+                // 画質切り替えが終わったら、字幕と音声の連動をつなぎ直す
+                const audioState = { selected: null, boundHls: null };
+                dp.on('quality_end', () => {
+                    bindVideo();
+                    bindHlsEvents();
+                    bindAudioMenu(dp, audioState);
+                    updateSettingsButton(dp);
+                    refreshSubtitle();
+                });
+
+                bindVideo();
+                bindHlsEvents();
+                bindAudioMenu(dp, audioState);
+                updateSettingsButton(dp);
                 refreshSubtitle();
             } else if (useFallback) {
                 // ページ表示時に開始した一度きりの取得結果を、再生のたびに再利用する。
                 const paramText = await youtubeParamPromise;
+                if (myToken !== playToken) return;
 
                 // 動画IDがあれば動画IDだけを使い、無いときだけ再生リストIDを使う
                 //  - 動画IDあり(再生リストIDの有無は問わない): /embed/動画ID?...&playlist=動画ID
@@ -424,6 +592,10 @@
         .custom-scrollbar::-webkit-scrollbar-thumb {
             background-color: rgba(75, 85, 99, 1); 
             border-radius: 10px;
+        }
+        /* 音声の件数に合わせて、設定パネルの表示の高さを変える(DPlayer の標準は2項目分の固定値) */
+        .dplayer .dplayer-setting-box.dplayer-setting-box-audio {
+            clip-path: inset(calc(100% - (30px * var(--audio-length, 2)) - 54px) 0 0 round 7px) !important;
         }
     </style>
 </body>
