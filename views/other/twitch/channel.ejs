@@ -20,7 +20,7 @@
             <span>戻る</span>
         </button>
         <form id="searchForm" action="/other/ttv/s" method="get" role="search" class="absolute inset-y-0 left-[7.75rem] right-3 flex items-center gap-2">
-            <a href="/other/ttv/cat" aria-label="ホーム" title="ホーム" class="h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 sm:flex hidden"><svg class="h-6 w-6 fill-current" viewBox="0 0 256 256" aria-hidden="true"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/></svg></a>
+            <a href="/other/ttv/" aria-label="ホーム" title="ホーム" class="h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 sm:flex hidden"><svg class="h-6 w-6 fill-current" viewBox="0 0 256 256" aria-hidden="true"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/></svg></a>
             <div class="relative min-w-0 flex-1">
                 <label for="searchbox" class="sr-only">検索</label>
                 <input id="searchbox" name="q" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="<%= typeof q === "string" ? q : "" %>" placeholder="チャンネル・カテゴリー・動画を検索..." class="h-12 w-full rounded-full border-0 bg-white/10 pl-5 pr-11 ttv-scale-input text-lg text-white placeholder-gray-400 outline-none transition-[background-color,box-shadow] duration-300 focus:bg-white/30 focus:shadow-[0_0_8px_rgba(255,255,255,0.5)]">
@@ -101,7 +101,7 @@
             const q = box.value.trim();
             if (!q) {
                 e.preventDefault();
-                location.href = "/other/ttv/cat";
+                location.href = "/other/ttv/";
                 return;
             }
             updateSearchHistory(q);
@@ -219,11 +219,6 @@
             </div>
         </section>
         <% }) %>
-        <% if (next) { %>
-        <div class="mt-8 flex justify-center">
-            <a href="<%= next %>" class="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-white/10 px-8 text-sm font-semibold transition-colors hover:bg-white/20 motion-safe:active:scale-95 sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900">もっと見る</a>
-        </div>
-        <% } %>
     </main>
     <script>
         document.querySelectorAll("time[data-local]").forEach(function (t) {
