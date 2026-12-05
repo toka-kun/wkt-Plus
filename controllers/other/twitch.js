@@ -6,7 +6,8 @@ let mod;
 const T = () => (mod ||= import("twitch-gql-queries"));
 
 const BASE = "/other/ttv";
-const TTL = 60 * 1000;
+// 一覧・チャンネル情報のキャッシュ。60 秒では再訪でほぼ必ず外れるので 5 分にした
+const TTL = 5 * 60 * 1000;
 // twitch-gql-queries と同じ Client-Id。パッケージは headers を渡すと Client-Id を上書きして消すので、こちらで一緒に付ける。
 // User-Agent は streamlink と同じ。UA の無い通信は、Twitch に断られることがある。
 const CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
@@ -20,8 +21,8 @@ const fail = (status, msg) => Object.assign(new Error("HTTP " + status), { statu
 // 補助的な情報のクエリ用。取得に失敗してもページの表示は続けたいので、失敗したら null を返す
 const soft = (p) => p.catch((e) => { console.error("Twitch soft query error:", e.message); return null; });
 
-// list = [["クエリ名", 変数], ...]。1回の通信にまとめて送る。ttl=0 ならキャッシュしない(再生トークン用)
-async function gql(list, ttl = TTL) {
+// list = [["クエリ名", 変数], ...]。1回の通信にまとめて送る。ttl を省略したらキャッシュしない (再生トークン・視聴者数など、古い値に意味が無いもの)
+async function gql(list, ttl = 0) {
   const key = ttl && JSON.stringify(list);
   const hit = ttl && cache.get(key);
   if (hit && Date.now() - hit.time < ttl) return hit.data;
@@ -47,8 +48,36 @@ async function gql(list, ttl = TTL) {
 const E = encodeURIComponent;
 const qs = (o) => "?" + new URLSearchParams(o);
 const fmt = (n) => Number(n || 0).toLocaleString("ja-JP");
+// ゲームの slug は streams / clips / videos / directories の全経路で取れる（実測）
+const gameUrl = (g) => (g && g.slug ? `${BASE}/cat/${E(g.slug)}` : "");
+// 一万以上は Twitch と同じ「62.4万」表記、それ未満はカンマ区切り
+const man = (n) => (n == null ? "" : n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万` : fmt(n));
+// サムネ上の数字は幅 180px のカードに収めるため、1 万以上は「◯万」に短縮する
+const short = (n) => (n == null ? "" : n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万` : fmt(n));
+// フォロワー数（無ければ空文字。0 は「0人」ではなく出さない）
+const fans = (n) => (n == null ? "" : `${man(n)}フォロワー`);
+// user オブジェクトからフォロワー数を取り出す（クエリによって user.followers が無いものがある）
+const followersOf = (u) => (u && u.followers && u.followers.totalCount != null ? u.followers.totalCount : null);
 const day = (s) => (s ? String(s).slice(0, 10) : "");
+// Twitch と同じ相対表記（4年前 / 7日前 / 昨日 / 5時間前）
+function ago(s) {
+  if (!s) return "";
+  const t = new Date(s).getTime();
+  if (!t) return "";
+  const sec = Math.floor((Date.now() - t) / 1000);
+  if (sec < 60) return "たった今";
+  const m = Math.floor(sec / 60), h = Math.floor(sec / 3600), d = Math.floor(sec / 86400);
+  if (m < 60) return `${m}分前`;
+  if (h < 24) return `${h}時間前`;
+  if (d === 1) return "昨日";
+  if (d < 7) return `${d}日前`;
+  if (d < 30) return `${Math.floor(d / 7)}週間前`;
+  if (d < 365) return `${Math.floor(d / 30)}か月前`;
+  return `${Math.floor(d / 365)}年前`;
+}
 const img = (u, w, h) => String(u || "").replace("{width}", w).replace("{height}", h);
+// ゲームのボックスアート。.../516575-40x56.jpg のようなサイズ部分を差し替える
+const art = (u, w, h) => img(u, w, h).replace(/-(\d+)x(\d+)\.(jpg|png)/, `-${w}x${h}.$3`);
 const dur = (s) => {
   s = Math.floor(s || 0);
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -59,42 +88,144 @@ const json = (v) => JSON.stringify(v === undefined ? null : v).replace(/</g, "\\
 // カード = { href, img, title, sub, meta, badge, live }
 const game = (g) => g && g.slug && {
   href: `${BASE}/cat/${E(g.slug)}`,
+  gameHref: `${BASE}/cat/${E(g.slug)}`,
   img: img(g.templateBoxArtURL || g.avatarURL || g.boxArtURL, 285, 380),
   title: g.displayName,
   sub: g.viewersCount != null ? `${fmt(g.viewersCount)}人が視聴中` : "",
+  // カテゴリーのタグ（FPS / Shooter / Action など）。最大2個
+  tags: (g.tags || []).map((t) => t && t.localizedName).filter(Boolean).slice(0, 2),
 };
 const live = (n, b) => n && b && {
   href: `${BASE}/l/${E(b.login)}`,
   img: img(n.templatePreviewImageURL || n.previewImageURL, 440, 248),
   live: true,
-  badge: `${fmt(n.viewersCount)}人`,
+  stat: n.viewersCount != null ? `${short(n.viewersCount)}人の視聴者` : "",
   title: n.title || (b.broadcastSettings && b.broadcastSettings.title) || b.displayName,
-  sub: b.displayName,
-  meta: n.game ? n.game.name : "",
+  // Twitch のカードと同じ並び: アイコン → 配信者名(+フォロワー) → カテゴリー → タグ
+  channel: { name: b.displayName, login: b.login, avatar: b.profileImageURL || null },
+  channelHref: b.login ? `${BASE}/ch/${E(b.login)}` : "",
+  sub: [b.displayName, b.followers && b.followers.totalCount != null && fans(b.followers.totalCount)].filter(Boolean).join(" ・ "),
+  meta: (n.game && n.game.displayName) || "", // 画質(1080p)は出さない
+  gameHref: gameUrl(n.game),
+
+  tags: ((n.freeformTags || []).map((t) => t && (t.name || t)).filter(Boolean)).slice(0, 3),
 };
 const vod = (v) => v && v.id && v.lengthSeconds != null && {
   href: `${BASE}/v/${v.id}${v.owner && v.owner.login ? "/" + E(v.owner.login) : ""}`,
   img: img(v.previewThumbnailURL || v.templatePreviewThumbnailURL, 440, 248),
   badge: dur(v.lengthSeconds),
   title: v.title || "(無題)",
-  sub: v.owner ? v.owner.displayName : "",
-  meta: [v.viewCount != null && `${fmt(v.viewCount)}回視聴`, day(v.publishedAt || v.createdAt)].filter(Boolean).join(" ・ "),
+  channel: v.owner ? { name: v.owner.displayName, login: v.owner.login, avatar: v.owner.profileImageURL } : null,
+  // sub はカード 1 行目の配信者名の後ろに付く。フルネームの重複は出さない
+  sub: v.owner ? [v.owner.displayName, v.owner.followers && v.owner.followers.totalCount != null && fans(v.owner.followers.totalCount)].filter(Boolean).join(" ・ ") : "",
+  meta: (v.game && v.game.displayName) || "", // 日付と回視聴はサムネ上の stat に出している
+  gameHref: gameUrl(v.game),
+  channelHref: v.owner && v.owner.login ? `${BASE}/ch/${E(v.owner.login)}` : "",
+  stat: v.viewCount != null ? `${short(v.viewCount)}回視聴` : "", // サムネは数値だけ（日付は下の行に出す）
+  date: ago(v.publishedAt || v.createdAt),
+  gameName: (v.game && v.game.displayName) || "",
 };
 const clip = (c) => c && c.slug && {
   href: `${BASE}/c/${E(c.slug)}${c.broadcaster && c.broadcaster.login ? "/" + E(c.broadcaster.login) : ""}`,
   img: c.thumbnailURL,
   badge: dur(c.durationSeconds),
   title: c.title || c.clipTitle || "(無題)",
-  sub: c.broadcaster ? c.broadcaster.displayName : "",
-  meta: `${fmt(c.viewCount != null ? c.viewCount : c.clipViewCount)}回視聴 ・ ${day(c.createdAt)}`,
+  channel: c.broadcaster ? { name: c.broadcaster.displayName, login: c.broadcaster.login, avatar: c.broadcaster.profileImageURL } : null,
+  sub: c.broadcaster ? [c.broadcaster.displayName, c.broadcaster.followers && c.broadcaster.followers.totalCount != null && fans(c.broadcaster.followers.totalCount)].filter(Boolean).join(" ・ ") : "",
+  meta: "", // 回視聴と日付はサムネ上の stat に出しているので下の行では繰り返さない
+  gameHref: gameUrl(c.game),
+  channelHref: c.broadcaster && c.broadcaster.login ? `${BASE}/ch/${E(c.broadcaster.login)}` : "",
+  stat: c.viewCount != null || c.clipViewCount != null ? `${short(c.viewCount != null ? c.viewCount : c.clipViewCount)}回視聴` : "",
+  date: ago(c.createdAt),
+  gameName: (c.game && (c.game.displayName || c.game.name)) || "",
+  // Twitch のクリップカードは「作成者」も出す
+  curator: c.curator ? (c.curator.displayName || c.curator.login) : "",
 };
 const channel = (u) => u && u.login && {
   href: `${BASE}/ch/${E(u.login)}`,
-  img: u.profileImageURL,
+  // 検索の Twitch はアイコンの代わりに配信中のサムネを出す（配信していなければアイコン）
+  img: (u.stream && img(u.stream.templatePreviewImageURL || u.stream.previewImageURL, 440, 248)) || u.profileImageURL,
+  channel: { name: u.displayName, login: u.login, avatar: u.profileImageURL || null },
   title: u.displayName,
-  sub: u.followers && u.followers.totalCount != null ? `${fmt(u.followers.totalCount)}フォロワー` : "",
+  live: !!(u.stream && u.stream.id),
+  stat: u.stream ? [u.stream.viewersCount != null && `${fmt(u.stream.viewersCount)}人`, u.stream.game && u.stream.game.displayName].filter(Boolean).join(" ・ ") : "",
+  sub: fans(followersOf(u)),
+  // 本題は配信タイトル。配信中でなければ説明文
+  meta: (u.stream && u.broadcastSettings && u.broadcastSettings.title) || (u.lastBroadcast && u.lastBroadcast.title) || u.description || "",
+  tags: ((u.stream && u.stream.freeformTags) || []).map((t) => t && (t.name || t)).filter(Boolean).slice(0, 3),
+  // 配信していないチャンネルは「次の配信」と「新着動画」を出す（Twitch の検索結果と同じ）
+  video: (() => {
+    const v = u.latestVideo && u.latestVideo.edges && u.latestVideo.edges[0] && u.latestVideo.edges[0].node;
+    if (!v || !v.id) return null;
+    return {
+      href: `${BASE}/v/${v.id}${u.login ? "/" + E(u.login) : ""}`,
+      img: img(v.templatePreviewThumbnailURL || v.previewThumbnailURL, 440, 248),
+      badge: v.lengthSeconds != null ? dur(v.lengthSeconds) : "",
+      title: v.title || "(無題)",
+      meta: [v.game && v.game.displayName, ago(v.createdAt)].filter(Boolean).join(" ・ "),
+    };
+  })(),
 };
 const list = (edges, fn) => (edges || []).map((e) => fn(e.node || e.item)).filter(Boolean);
+
+// 一覧クエリは broadcaster.profileImageURL を返さない (null) ことがあるので、
+// 足りない分だけ StreamMetadataQuery をバッチで投げてアイコンを補完する。
+// 30 分キャッシュ。キーはログイン 1 件ずつ (一覧の並びが 1 人変わっただけで全件取り直さないため)。
+// 30 分がヒットしなかった配信者だけを 35 件ずつのバッチで取りに行く。
+const AVATAR_TTL = 30 * 60 * 1000;
+async function avatars(logins) {
+  const need = [...new Set(logins.filter(Boolean))];
+  if (!need.length) return {};
+  const out = {}, miss = [];
+  need.forEach((l) => {
+    const hit = cache.get("av:" + l);
+    if (hit && Date.now() - hit.time < AVATAR_TTL) out[l] = hit.url;
+    else miss.push(l);
+  });
+  for (let i = 0; i < miss.length; i += 35) {
+    const batch = miss.slice(i, i + 35);
+    try {
+      const rows = await gql(batch.map((l) => ["StreamMetadataQuery", { channelLogin: l }]), TTL);
+      batch.forEach((l, j) => {
+        const u = rows[j] && rows[j].user;
+        if (!u) return;
+        const url = u.profileImageURL || "";
+        if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
+        cache.set("av:" + l, { time: Date.now(), url });
+        if (url) out[l] = url;
+      });
+    } catch (e) { /* 補完できなくてもカードは出す */ }
+  }
+  return out;
+}
+
+// カードにアイコンを差し込む (channel.avatar が null のものだけ)
+const withAvatars = (cards, map) => cards.map((c) => (c.channel && !c.channel.avatar && map[c.channel.login] ? { ...c, channel: { ...c.channel, avatar: map[c.channel.login] } } : c));
+
+// アイコンが欠けているカードがある時だけ補完する。
+// 実測: DirectoryPage_Game(カテゴリーのライブ一覧) は 146 件すべて icon 無し。
+// 一方 FilterableVideoTower / ClipsCardsUser / SearchResults のチャンネルは元から持っているので、
+// ここで欠けが無ければ通信は起きない。
+async function fillAvatars(cards) {
+  const gaps = cards.filter((c) => c.channel && !c.channel.avatar).map((c) => c.channel.login).filter(Boolean);
+  return gaps.length ? withAvatars(cards, await avatars(gaps)) : cards;
+}
+
+// Twitch の「次の配信」は今日/明日 + 時刻の範囲 + タイトル。schedule は日付だけでタイトルを持たないので、
+// タイトルは配信予定のタイトル(scheduleSegment)が無ければ 0 件目を出す。
+const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+const hhmm = (d) => `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+function nextShow(seg) {
+  if (!seg || !seg.startAt) return null;
+  const start = new Date(seg.startAt);
+  if (isNaN(start)) return null;
+  const now = new Date();
+  const d0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const days = Math.round((Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()) - d0) / 86400000);
+  const day = days <= 0 ? "今日" : days === 1 ? "明日" : `${start.getUTCMonth() + 1}/${start.getUTCDate()}（${WEEK[start.getUTCDay()]}）`;
+  const end = seg.endAt ? new Date(seg.endAt) : null;
+  return { day, time: end && !isNaN(end) ? `${hhmm(start)} - ${hhmm(end)}` : hhmm(start), title: seg.title || "" };
+}
 
 // ---- 入力チェック ----
 const login = (s) => (/^\w{1,25}$/.test(s) ? s.toLowerCase() : null);
@@ -130,6 +261,13 @@ const usher = (path, t, live) =>
     ...(live ? { sig: t.signature, token: t.value, fast_bread: "true" } : { nauthsig: t.signature, nauth: t.value }),
   });
 
+// DirectoryPage_Game の game 直下にはアイコンが無いが、streams[].node.game.boxArtURL には入っている。
+// カテゴリーページの見出し用に 1 枚だけ拾う（配信が 0 件のカテゴリーでは空）
+const firstGameArt = (edges) => {
+  const e = (edges || []).find((x) => x.node && x.node.game && x.node.game.boxArtURL);
+  return e ? e.node.game.boxArtURL : "";
+};
+
 // ---- ページ ----
 const page = (view, fn) => async (req, res) => {
   try {
@@ -154,7 +292,7 @@ const REASONS = {
 async function channelCheck(u) {
   let o;
   try {
-    o = (await gql([["ChannelShellQuery", { login: u }]]))[0].userOrError;
+    o = (await gql([["ChannelShellQuery", { login: u }]], TTL))[0].userOrError;
   } catch (e) {
     console.error("Twitch channel check error:", e.message);
     return null;
@@ -163,15 +301,27 @@ async function channelCheck(u) {
   return o && o.userDoesNotExist === undefined && o.userError === undefined ? o : null;
 }
 
-// ホーム (検索バーと戻るボタンだけを持つ枠。中身は iframe で各ページを表示する)
-router.get("/", (req, res) => res.render("other/twitch/home"));
+// HLS マニフェストだけを中継する組み込みプロキシ (/other/ttv/proxy?u=<URL>)。
+// セグメントは中継しないので、ライブ視聴に使っても通信量はほぼ増えない。
+router.use("/proxy", require("./ttv-proxy"));
+
+// ホーム = 人気のカテゴリー一覧 (category.ejs の list モードをそのまま使う)。
+// 旧 URL (/other/ttv?p=/other/ttv/l/名前) でブックマークされている場合に備えて、
+// p が内部パスならそこへ 302 で送る（外へのリダイレクトはしない）。
+const homePage = page("category", async (req) => popularCategories());
+router.get("/", (req, res, next) => {
+  const p = str(req.query.p, 300);
+  const internal = typeof p === "string" && p.startsWith(BASE + "/") && !p.includes("..") && !/[\r\n\\]/.test(p);
+  if (internal) return res.redirect(302, p);
+  homePage(req, res, next);
+});
 
 // 検索候補(入力中に表示する。失敗したら空にして、画面側は検索履歴を出す)
 router.get("/suggest", async (req, res) => {
   const q = str(req.query.q, 100);
   if (!q) return res.json([]);
   try {
-    const [d] = await gql([["SearchTraySearchSuggestionsQuery", { queryFragment: q, requestID: "wkt", withOfflineChannelContent: true }]], 60 * 1000);
+    const [d] = await gql([["SearchTraySearchSuggestionsQuery", { queryFragment: q, requestID: "wkt", withOfflineChannelContent: true }]], TTL);
     const out = ((d.searchSuggestions && d.searchSuggestions.edges) || [])
       .map((e) => e && e.node)
       .filter((n) => n && n.text)
@@ -190,10 +340,13 @@ router.get("/suggest", async (req, res) => {
 });
 
 // 検索
-router.get("/s", page("search", async (req) => {
+router.get("/s", (req, res, next) => {
+  // 空白（未入力・空白だけ）で検索したら、検索結果ではなくカテゴリー一覧へ
+  if (!str(req.query.q, 100)) return res.redirect(302, `${BASE}/cat`);
+  next();
+}, page("search", async (req) => {
   const q = str(req.query.q, 100);
-  if (!q) return { q, sections: [] };
-  const [d] = await gql([["SearchResultsPageSearchResultsQuery", { query: q, options: { targets: null, shouldSkipDiscoveryControl: false }, requestID: "wkt", platform: "web" }]]);
+  const [d] = await gql([["SearchResultsPageSearchResultsQuery", { query: q, options: { targets: null, shouldSkipDiscoveryControl: false }, requestID: "wkt", platform: "web" }]], TTL);
   const s = d.searchFor || {};
   const items = (x) => (x && x.edges ? x.edges.map((e) => e.item) : []);
   const sections = [
@@ -202,23 +355,40 @@ router.get("/s", page("search", async (req) => {
     { heading: "カテゴリー", kind: "game", cards: items(s.games).map(game).filter(Boolean) },
     { heading: "動画", kind: "wide", cards: items(s.videos).map(vod).filter(Boolean) },
   ].filter((x) => x.cards.length);
+  // アイコンが null のカードだけ補完する (検索のチャンネル欄・動画・カテゴリーは元から持っている)
+  await Promise.all(sections.map(async (x) => { x.cards = await fillAvatars(x.cards); }));
+  // 配信していないチャンネルの「次の配信」。Twitch と同じく 0 件目だけ出す (日付・時刻・タイトル)
+  const ch = sections.find((x) => x.kind === "channel");
+  const off = (ch ? ch.cards : []).filter((c) => !c.live && c.channel);
+  if (off.length) {
+    const ab = await soft(gql(off.map((c) => ["ChannelRootAboutPanelQuery", { channelLogin: c.channel.login, skipSchedule: false }]), 5 * 60 * 1000)) || [];
+    off.forEach((c, i) => {
+      const u = ab[i] && ab[i].user;
+      const seg = u && u.channel && u.channel.schedule && u.channel.schedule.nextSegment;
+      c.next = nextShow(seg);
+      // 予定にタイトルが無ければ、説明文の繰り返しは出さない
+      if (c.next) c.next.title = seg.title || "";
+    });
+  }
   return { q, sections };
 }));
+
+// 人気のカテゴリー上位30件 (ホームと /cat で共用。5分キャッシュ)
+async function popularCategories() {
+  const [d] = await gql([["BrowsePageAllDirectoriesQuery", { limit: 30, cursor: null, options: { sort: "VIEWER_COUNT", tags: [], requestID: "wkt" } }]], 5 * 60 * 1000);
+  const c = d.directoriesWithTags || {};
+  return { mode: "list", g: "", name: "", cards: list(c.edges, game), next: null };
+}
 
 // カテゴリー: /cat = 人気のカテゴリー一覧、/cat/名前 = そのカテゴリーのライブ、/cat/名前/clips = そのカテゴリーのクリップ
 router.get(["/cat", "/cat/:g", "/cat/:g/:tab"], page("category", async (req) => {
   const cur = cursor(req);
-  if (!req.params.g) {
-    // ホーム画面は、人気の上位30件だけを表示する(「もっと見る」は無い)
-    const [d] = await gql([["BrowsePageAllDirectoriesQuery", { limit: 30, cursor: null, options: { sort: "VIEWER_COUNT", tags: [], requestID: "wkt" } }]], 5 * 60 * 1000);
-    const c = d.directoriesWithTags || {};
-    return { mode: "list", g: "", name: "", cards: list(c.edges, game), next: null };
-  }
+  if (!req.params.g) return popularCategories();
   const g = need(slug(str(req.params.g, 100)));
   if (req.params.tab && req.params.tab !== "clips") throw fail(404);
 
   if (req.params.tab === "clips") {
-    const get = (filter) => gql([["ClipsCardsGameQuery", { categorySlug: g, limit: 24, cursor: cur, criteria: { filter } }]]).then((r) => r[0].game);
+    const get = (filter) => gql([["ClipsCardsGameQuery", { categorySlug: g, limit: 24, cursor: cur, criteria: { filter } }]], TTL).then((r) => r[0].game);
     let gm = await get("LAST_WEEK");
     // 直近1週間にクリップが無い小さなカテゴリーは、全期間にする
     if (gm && !cur && !(gm.clips && gm.clips.edges && gm.clips.edges.length)) gm = (await get("ALL_TIME")) || gm;
@@ -226,8 +396,8 @@ router.get(["/cat", "/cat/:g", "/cat/:g/:tab"], page("category", async (req) => 
     const con = gm.clips || {};
     const edges = con.edges || [];
     return {
-      mode: "clips", g, name: gm.displayName,
-      cards: list(edges, clip),
+      mode: "clips", g, name: gm.displayName, icon: art(gm.boxArtURL || firstGameArt(edges), 144, 192),
+      cards: await fillAvatars(list(edges, clip)),
       next: con.pageInfo && con.pageInfo.hasNextPage && edges.length ? qs({ cursor: edges[edges.length - 1].cursor }) : null,
     };
   }
@@ -236,13 +406,13 @@ router.get(["/cat", "/cat/:g", "/cat/:g/:tab"], page("category", async (req) => 
     slug: g, limit: 30, cursor: cur,
     options: { sort: "VIEWER_COUNT", recommendationsContext: { platform: "web" }, requestID: "wkt", tags: [] },
     sortTypeIsRecency: false, imageWidth: 440, includeCostreaming: false,
-  }]]);
+  }]], TTL);
   if (!d.game) throw fail(404);
   const st = d.game.streams || {};
   const edges = st.edges || [];
   return {
-    mode: "live", g, name: d.game.displayName,
-    cards: list(edges, (n) => live(n, n.broadcaster)),
+    mode: "live", g, name: d.game.displayName, icon: art(firstGameArt(edges), 144, 192),
+    cards: await fillAvatars(list(edges, (n) => live(n, n.broadcaster))),
     next: st.pageInfo && st.pageInfo.hasNextPage && edges.length ? qs({ cursor: edges[edges.length - 1].cursor }) : null,
   };
 }));
@@ -263,33 +433,34 @@ router.get(["/ch/:u", "/ch/:u/:tab"], page("channel", async (req) => {
   // 紹介欄と存在確認は補助。取得に失敗してもページは表示する
   const [shell, about, [m]] = await Promise.all([
     channelCheck(u),
-    soft(gql([["ChannelRootAboutPanelQuery", { channelLogin: u, skipSchedule: false }]])),
-    gql([["StreamMetadataQuery", { channelLogin: u }]]),
+    soft(gql([["ChannelRootAboutPanelQuery", { channelLogin: u, skipSchedule: false }]], TTL)),
+    gql([["StreamMetadataQuery", { channelLogin: u }]], TTL),
   ]);
   if (!m.user) throw fail(404);
 
   let tab = t || "home", shelves = [], cards = [], next = null;
   if (tab === "home") {
-    const r = await soft(gql([["ChannelVideoShelvesQuery", { channelLogin: u, first: 6, cursor: null, options: null, includePreviewBlur: false }]]));
+    const r = await soft(gql([["ChannelVideoShelvesQuery", { channelLogin: u, first: 6, cursor: null, options: null, includePreviewBlur: false }]], TTL));
     const edges = (r && r[0].user && r[0].user.videoShelves && r[0].user.videoShelves.edges) || [];
-    shelves = edges.map((e) => e && e.node).filter((n) => n && n.items && n.items.length)
-      .map((n) => ({
-        heading: SHELF_TITLES[n.type] || n.title,
-        // 見出しの「すべて見る」の行き先(クリップの棚はクリップ、動画の棚は動画。それ以外はリンクなし)
-        more: n.type === "TOP_CLIPS" ? "clips" : /VIDEOS|BROADCASTS/.test(n.type) ? "videos" : "",
-        cards: n.items.map(shelfItem).filter(Boolean),
-      }))
-      .filter((x) => x.cards.length);
+    const nodes = edges.map((e) => e && e.node).filter((n) => n && n.items && n.items.length);
+    // 棚のカードのアイコンは owner (動画) / broadcaster (クリップ) で欠けるのでまとめて補完
+    shelves = await Promise.all(nodes.map(async (n) => ({
+      heading: SHELF_TITLES[n.type] || n.title,
+      // 見出しの「すべて見る」の行き先(クリップの棚はクリップ、動画の棚は動画。それ以外はリンクなし)
+      more: n.type === "TOP_CLIPS" ? "clips" : /VIDEOS|BROADCASTS/.test(n.type) ? "videos" : "",
+      cards: await fillAvatars(n.items.map(shelfItem).filter(Boolean)),
+    })));
+    shelves = shelves.filter((x) => x.cards.length);
     if (!shelves.length) tab = "videos"; // 棚が取れない時は動画一覧にする
   }
   if (tab !== "home") {
     const q = tab === "clips"
       ? ["ClipsCardsUserQuery", { login: u, limit: 24, cursor: cur, criteria: { filter: "ALL_TIME" } }]
       : ["FilterableVideoTowerVideosQuery", { channelOwnerLogin: u, limit: 24, cursor: cur, broadcastType: null, videoSort: "TIME", options: {}, includePreviewBlur: false }];
-    const [l] = await gql([q]);
+    const [l] = await gql([q], TTL);
     const con = l.user && (tab === "clips" ? l.user.clips : l.user.videos);
     const edges = (con && con.edges) || [];
-    cards = list(edges, tab === "clips" ? clip : vod);
+    cards = await fillAvatars(list(edges, tab === "clips" ? clip : vod));
     next = con && con.pageInfo && con.pageInfo.hasNextPage && edges.length ? qs({ cursor: edges[edges.length - 1].cursor }) : null;
   }
 
@@ -315,12 +486,16 @@ router.get(["/ch/:u", "/ch/:u/:tab"], page("channel", async (req) => {
 // ライブ再生
 router.get("/l/:u", page("live", async (req) => {
   const u = need(login(str(req.params.u, 25)));
-  const [[m, v], t, , lv] = await Promise.all([
-    gql([["StreamMetadataQuery", { channelLogin: u }], ["UseViewCountQuery", { channelLogin: u }]], 30 * 1000),
+  const [[m, v], t, , lv, ab] = await Promise.all([
+    // 視聴者数はライブ視聴ページでしか使わず、2 回目に来た時はもう古い。キャッシュしない
+    gql([["StreamMetadataQuery", { channelLogin: u }], ["UseViewCountQuery", { channelLogin: u }]], 0),
     token({ login: u, isLive: true, vodID: "", isVod: false }),
     channelCheck(u),
-    soft(gql([["UseLiveQuery", { channelLogin: u }]], 30 * 1000)),
+    // 配信開始時刻はライブ視聴ページ専用。同じ理由でキャッシュしない
+    soft(gql([["UseLiveQuery", { channelLogin: u }]], 0)),
+    soft(gql([["ChannelRootAboutPanelQuery", { channelLogin: u, skipSchedule: true }]], 5 * 60 * 1000)),
   ]);
+  const abUser = ab && ab[0] && ab[0].user;
   if (!m.user) throw fail(404);
   const stream = m.user.stream;
   return {
@@ -329,9 +504,14 @@ router.get("/l/:u", page("live", async (req) => {
     avatar: m.user.profileImageURL,
     title: (m.user.lastBroadcast && m.user.lastBroadcast.title) || "",
     game: stream && stream.game,
+    // Twitch のバーと同じ並び: カテゴリー → 配信タグ
+    tags: stream ? ((stream.freeformTags || []).map((t) => t && (t.name || t)).filter(Boolean)).slice(0, 3) : [],
     isLive: !!stream,
     viewers: v.user && v.user.stream ? v.user.stream.viewersCount : null,
     startedAt: lv && lv[0].user && lv[0].user.stream ? lv[0].user.stream.createdAt : null,
+    followers: followersOf(abUser),
+    // Twitch の「◯◯さんについて」欄と同じ中身（紹介文は About パネルから）
+    about: (abUser && abUser.description) || "",
     src: stream && t ? usher(`api/v2/channel/hls/${u}`, t, true) : null,
   };
 }));
@@ -342,7 +522,7 @@ router.get(["/v/:id", "/v/:id/:u"], page("vod", async (req) => {
   const u = login(str(req.params.u, 25));
   const [t, meta] = await Promise.all([
     token({ login: "", isLive: false, vodID: id, isVod: true }),
-    u ? gql([["VideoMetadataQuery", { channelLogin: u, videoID: id }]]).then((r) => r[0]).catch(() => null) : null,
+    u ? gql([["VideoMetadataQuery", { channelLogin: u, videoID: id }]], TTL).then((r) => r[0]).catch(() => null) : null,
   ]);
   const video = meta && meta.video;
   return {
@@ -353,13 +533,65 @@ router.get(["/v/:id", "/v/:id/:u"], page("vod", async (req) => {
     game: video && video.game,
     views: video ? video.viewCount : null,
     date: video ? day(video.publishedAt) : "",
+    followers: followersOf(meta && meta.user),
     src: t ? usher(`vod/v2/${id}`, t, false) : null,
   };
 }));
 
 // クリップ再生 (/c/クリップID。チャンネル名を付けても付けなくてもよい)
 const CLIP_TYPES = { SOURCE: "通常", RECOMPOSED: "縦向き", ENHANCED: "強化版" };
-const qname = (x) => (/p$/.test(x) ? x : x + "p");
+// 画質名は高さ + フレームレート (例 1080p60)。Twitch は quality="1080" と frameRate=60 を別々に返す。
+// frameRate は返らないことがある（実測: クリップの多くは 0）。その場合は測らずに「1080p」とだけ出す。
+const qlabel = (q) => {
+  const h = Number(q && q.quality);
+  if (!h) return q && q.quality ? String(q.quality) : "";
+  const fr = Math.round(Number(q && q.frameRate) || 0);
+  return h + "p" + (fr ? fr : "");
+};
+// ダウンロード画質には quality / frameRate フィールドが無い。ただし URL は videoQualities と同じものなので、
+// URL のパスから解像度とフレームレートを引けるように対応表を作る (/portrait/h264/source/ も 972p60 等に解決できる)
+const metaByPath = (clip) => {
+  const map = new Map();
+  // 再生用は /landscape/avc/1080/、ダウンロード用は /landscape/h264/1080/ とパスが違うので、
+  // 「向き + 解像度」をキーにする（コーデック違いでも引ける）
+  const add = (qs) => (qs || []).forEach((q) => {
+    if (!q || !q.sourceURL) return;
+    try {
+      const m = new URL(q.sourceURL).pathname.match(/\/(landscape|portrait)\/[^/]+\/(\d+|source)\//i);
+      if (!m) return;
+      const key = `${m[1].toLowerCase()}/${m[2].toLowerCase()}`;
+      const next = { h: Number(q.quality) || 0, fr: Math.round(Number(q.frameRate) || 0) };
+      const prev = map.get(key);
+      // assets 側は frameRate が 0 のことがあるので、fps を持っている方を優先する
+      if (!prev || (!prev.fr && next.fr) || (!prev.h && next.h)) map.set(key, { h: next.h || (prev && prev.h) || 0, fr: next.fr || (prev && prev.fr) || 0 });
+    } catch (e) { /* URL でないものは無視 */ }
+  });
+  add(clip && clip.videoQualities);
+  ((clip && clip.assets) || []).forEach((a) => add(a.videoQualities));
+  return map;
+};
+
+// ダウンロード画質名: 「通常 1080p60」「縦向き HEVC 720p」「縦向き 972p60」など
+const CODEC_NAMES = { h264: "", hevc: "HEVC" };
+const dlLabel = (u, meta) => {
+  const str = String(u || "");
+  const m = str.match(/\/(h264|hevc|avc)\/(\d+|source)\//i);
+  if (!m) return "";
+  const codec = CODEC_NAMES[m[1].toLowerCase()] || "";
+  const o = (str.match(/\/(landscape|portrait)\//i) || [, "landscape"])[1].toLowerCase();
+  let h = 0, fr = 0;
+  const hit = meta && meta.get(`${o}/${m[2].toLowerCase()}`);
+  if (hit) { h = hit.h; fr = hit.fr; }
+  if (!h && m[2].toLowerCase() !== "source") h = Number(m[2]) || 0;
+  if (!h && m[2].toLowerCase() === "source" && meta) {
+    // source は解像度が URL に無いので、同じ向きの最大解像度から引く
+    let best = null;
+    meta.forEach((v, k) => { if (k.startsWith(o + "/") && v.h && (!best || v.h > best.h)) best = v; });
+    if (best) { h = best.h; fr = best.fr; }
+  }
+  const res = h ? h + "p" + (fr || "") : "ソース";
+  return [codec, res].filter(Boolean).join(" ");
+};
 router.get(["/c/:id", "/c/:id/:u"], page("clip", async (req) => {
   const id = need(slug(str(req.params.id, 100)));
   const u = login(str(req.params.u, 25));
@@ -376,20 +608,23 @@ router.get(["/c/:id", "/c/:id/:u"], page("clip", async (req) => {
   const c = info && info[0].clip;
   const dc = dl && dl[0].clip;
   const dt = dc && dc.playbackAccessToken;
+  // ダウンロード画質の解像度/フレームレートは、再生用クリップ(d.clip)の videoQualities から引く
+  // （Twitch が frameRate を返した時だけ「1080p60」になり、無ければ「1080p」のまま）
+  const meta = metaByPath(d.clip);
   return {
     id, u,
-    qualities: t ? qualities.map((x) => ({ name: qname(x.quality), url: signed(x.sourceURL, t) })) : [],
+    qualities: t ? qualities.map((x) => ({ name: qlabel(x), url: signed(x.sourceURL, t) })) : [],
     info: c && {
       title: c.title || "",
       views: c.viewCount,
       date: day(c.createdAt),
       duration: dur(c.durationSeconds),
       game: c.game ? { name: c.game.displayName || c.game.name, slug: c.game.slug } : null,
-      channel: c.broadcaster ? { login: c.broadcaster.login, name: c.broadcaster.displayName, avatar: c.broadcaster.profileImageURL } : null,
+      channel: c.broadcaster ? { login: c.broadcaster.login, name: c.broadcaster.displayName, avatar: c.broadcaster.profileImageURL, followers: c.broadcaster.followers ? c.broadcaster.followers.totalCount : null } : null,
       curator: c.curator ? c.curator.displayName : "",
     },
-    downloads: dt ? (dc.assets || []).flatMap((a) => (a.downloadQualities || []).filter((q) => httpUrl(q.sourceURL)).map((q) => ({
-      name: `${CLIP_TYPES[a.type] || a.type} ${qname(q.quality)}`,
+    downloads: dt ? meta && (dc.assets || []).flatMap((a) => (a.downloadQualities || []).filter((q) => httpUrl(q.sourceURL)).map((q) => ({
+      name: `${CLIP_TYPES[a.type] || a.type} ${dlLabel(q.sourceURL, meta) || qlabel(q)}`.trim(),
       url: signed(q.sourceURL, dt),
     }))) : [],
   };
