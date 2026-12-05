@@ -45,3 +45,31 @@ body, html {
   border-radius: 2px;
   font-size: 12px;
 }
+/* ── 文字サイズの段（§43）
+   カード内は「16 / 14 / 11」の 3 段に集約する。
+   ページ本文（.ttv-scale-text-sub）は 13px（スマホは 12px）。
+   段を変えたい時は、下の 2 行を書き換えるだけで済む。 */
+:root {
+  --ttv-title: 1rem;       /* 16px カードのタイトル（タグ 11px に対して十分な差） */
+  --ttv-sub: 0.875rem;     /* 14px 配信者名・カテゴリー */
+  --ttv-badge: 0.6875rem;  /* 11px バッジ・タグ・サムネ上の数字 */
+  --ttv-body: 0.8125rem;   /* 13px ページ本文（ライブの説明など） */
+}
+.ttv-scale-title { font-size: var(--ttv-title); line-height: 1.375; }
+.ttv-scale-sub { font-size: var(--ttv-sub); line-height: 1.45; }
+.ttv-scale-badge { font-size: var(--ttv-badge); }
+.ttv-scale-body { font-size: var(--ttv-body); }
+.ttv-scale-text-sub { font-size: var(--ttv-body); }
+.ttv-scale-text-body { font-size: var(--ttv-body); }
+.ttv-scale-input { font-size: 1.125rem; }               /* 検索欄 18px（iOS の自動ズーム回避も兼ねる） */
+@media (min-width: 640px) {
+  .ttv-scale-text-sub { font-size: var(--ttv-body); }
+}
+/* カードは幅 180px 前後なので、カード内だけ 1 段落とす（§45）。
+   ページ本文やライブページの見出しは 16 / 14 のまま。 */
+.result-item .ttv-scale-title { font-size: 0.875rem; }  /* 14px */
+.result-item .ttv-scale-sub { font-size: 0.8125rem; }   /* 13px */
+.result-item .ttv-scale-badge { font-size: 0.6875rem; } /* 11px */
+/* カード内のテキストリンクは 1 行だと 20px しかないので、当たり判定だけ広げる（§45）。
+   padding と負の margin で相殺するので、行の高さは変わらない。 */
+.result-item p a { display: inline-block; padding-block: 3px; margin-block: -3px; }
