@@ -46,16 +46,13 @@ async function gql(list, ttl = 0) {
 
 // ---- 表示用の整形 ----
 const E = encodeURIComponent;
-const qs = (o) => "?" + new URLSearchParams(o);
 const fmt = (n) => Number(n || 0).toLocaleString("ja-JP");
 // ゲームの slug は streams / clips / videos / directories の全経路で取れる（実測）
 const gameUrl = (g) => (g && g.slug ? `${BASE}/cat/${E(g.slug)}` : "");
-// 一万以上は Twitch と同じ「62.4万」表記、それ未満はカンマ区切り
-const man = (n) => (n == null ? "" : n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万` : fmt(n));
-// サムネ上の数字は幅 180px のカードに収めるため、1 万以上は「◯万」に短縮する
+// 一万以上は Twitch と同じ「62.4万」表記、それ未満はカンマ区切り（サムネ上の数字もこれで 180px に収める）
 const short = (n) => (n == null ? "" : n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万` : fmt(n));
 // フォロワー数（無ければ空文字。0 は「0人」ではなく出さない）
-const fans = (n) => (n == null ? "" : `${man(n)}フォロワー`);
+const fans = (n) => (n == null ? "" : `${short(n)}フォロワー`);
 // user オブジェクトからフォロワー数を取り出す（クエリによって user.followers が無いものがある）
 const followersOf = (u) => (u && u.followers && u.followers.totalCount != null ? u.followers.totalCount : null);
 const day = (s) => (s ? String(s).slice(0, 10) : "");
@@ -87,8 +84,8 @@ const json = (v) => JSON.stringify(v === undefined ? null : v).replace(/</g, "\\
 
 // カード = { href, img, title, sub, meta, badge, live }
 const game = (g) => g && g.slug && {
-  href: `${BASE}/cat/${E(g.slug)}`,
-  gameHref: `${BASE}/cat/${E(g.slug)}`,
+  href: gameUrl(g),
+  gameHref: gameUrl(g),
   img: img(g.templateBoxArtURL || g.avatarURL || g.boxArtURL, 285, 380),
   title: g.displayName,
   sub: g.viewersCount != null ? `${fmt(g.viewersCount)}人が視聴中` : "",
@@ -123,7 +120,6 @@ const vod = (v) => v && v.id && v.lengthSeconds != null && {
   channelHref: v.owner && v.owner.login ? `${BASE}/ch/${E(v.owner.login)}` : "",
   stat: v.viewCount != null ? `${short(v.viewCount)}回視聴` : "", // サムネは数値だけ（日付は下の行に出す）
   date: ago(v.publishedAt || v.createdAt),
-  gameName: (v.game && v.game.displayName) || "",
 };
 const clip = (c) => c && c.slug && {
   href: `${BASE}/c/${E(c.slug)}${c.broadcaster && c.broadcaster.login ? "/" + E(c.broadcaster.login) : ""}`,
@@ -137,7 +133,6 @@ const clip = (c) => c && c.slug && {
   channelHref: c.broadcaster && c.broadcaster.login ? `${BASE}/ch/${E(c.broadcaster.login)}` : "",
   stat: c.viewCount != null || c.clipViewCount != null ? `${short(c.viewCount != null ? c.viewCount : c.clipViewCount)}回視聴` : "",
   date: ago(c.createdAt),
-  gameName: (c.game && (c.game.displayName || c.game.name)) || "",
   // Twitch のクリップカードは「作成者」も出す
   curator: c.curator ? (c.curator.displayName || c.curator.login) : "",
 };
@@ -153,7 +148,7 @@ const channel = (u) => u && u.login && {
   // 本題は配信タイトル。配信中でなければ説明文
   meta: (u.stream && u.broadcastSettings && u.broadcastSettings.title) || (u.lastBroadcast && u.lastBroadcast.title) || u.description || "",
   tags: ((u.stream && u.stream.freeformTags) || []).map((t) => t && (t.name || t)).filter(Boolean).slice(0, 3),
-  // 配信していないチャンネルは「次の配信」と「新着動画」を出す（Twitch の検索結果と同じ）
+  // 配信していないチャンネルは「次の配信」と「新着ビデオ」を出す（Twitch の検索結果と同じ）
   video: (() => {
     const v = u.latestVideo && u.latestVideo.edges && u.latestVideo.edges[0] && u.latestVideo.edges[0].node;
     if (!v || !v.id) return null;
@@ -231,6 +226,16 @@ function nextShow(seg) {
 // Twitch は同じ問い合わせでも数十秒単位で失敗したり直ったりするので、呼び出し側で件数を下げて再試行する。
 async function softGql(list) {
   try { return await gql(list, 0); } catch (e) { return null; }
+}
+
+// Twitch が一時的な "service error" を返すと null になるので、件数を下げて取り直す (24 → 12)。
+// get(limit) は取得結果か null を返す。null が続いたら null を返し、呼び出し側が 502 にする。
+async function retryFewer(get, sizes = [24, 12]) {
+  for (const n of sizes) {
+    const r = await get(n);
+    if (r) return r;
+  }
+  return null;
 }
 
 // 一覧は 1 ページだけ表示する (「もっと見る」は出さない)。
@@ -320,15 +325,7 @@ async function channelCheck(u) {
 router.use("/proxy", require("./ttv-proxy"));
 
 // ホーム = 人気のカテゴリー一覧 (category.ejs の list モードをそのまま使う)。
-// 旧 URL (/other/ttv?p=/other/ttv/l/名前) でブックマークされている場合に備えて、
-// p が内部パスならそこへ 302 で送る（外へのリダイレクトはしない）。
-const homePage = page("category", async (req) => popularCategories());
-router.get("/", (req, res, next) => {
-  const p = str(req.query.p, 300);
-  const internal = typeof p === "string" && p.startsWith(BASE + "/") && !p.includes("..") && !/[\r\n\\]/.test(p);
-  if (internal) return res.redirect(302, p);
-  homePage(req, res, next);
-});
+router.get("/", page("category", async (req) => popularCategories()));
 
 // 検索候補(入力中に表示する。失敗したら空にして、画面側は検索履歴を出す)
 router.get("/suggest", async (req, res) => {
@@ -367,9 +364,9 @@ router.get("/s", (req, res, next) => {
     { heading: "ライブ中", kind: "wide", cards: items(s.relatedLiveChannels).map((i) => i && live(i.stream, i.stream && i.stream.broadcaster)).filter(Boolean) },
     { heading: "チャンネル", kind: "channel", cards: items(s.channels).map(channel).filter(Boolean) },
     { heading: "カテゴリー", kind: "game", cards: items(s.games).map(game).filter(Boolean) },
-    { heading: "動画", kind: "wide", cards: items(s.videos).map(vod).filter(Boolean) },
+    { heading: "ビデオ", kind: "wide", cards: items(s.videos).map(vod).filter(Boolean) },
   ].filter((x) => x.cards.length);
-  // アイコンが null のカードだけ補完する (検索のチャンネル欄・動画・カテゴリーは元から持っている)
+  // アイコンが null のカードだけ補完する (検索のチャンネル欄・ビデオ・カテゴリーは元から持っている)
   await Promise.all(sections.map(async (x) => { x.cards = await fillAvatars(x.cards); }));
   // 配信していないチャンネルの「次の配信」。Twitch と同じく 0 件目だけ出す (日付・時刻・タイトル)
   const ch = sections.find((x) => x.kind === "channel");
@@ -394,27 +391,21 @@ async function popularCategories() {
   return { mode: "list", g: "", name: "", cards: list(c.edges, game) };
 }
 
-// /cat はホーム (/other/ttv/) と同じ中身なので、旧 URL は 302 でホームへ送る (§52)。
+// /cat はホーム (/other/ttv) と同じ中身なので、旧 URL は 302 でホームへ送る (§52)。
 // /cat/名前・/cat/名前/clips はカテゴリー固有のページなので、そのまま表示する。
-router.get("/cat", (req, res) => res.redirect(302, `${BASE}/`));
+router.get("/cat", (req, res) => res.redirect(302, BASE));
 
 // カテゴリー: /cat/名前 = そのカテゴリーのライブ、/cat/名前/clips = そのカテゴリーのクリップ
 router.get(["/cat/:g", "/cat/:g/:tab"], page("category", async (req) => {
-  if (!req.params.g) return popularCategories();
   const g = need(slug(str(req.params.g, 100)));
   if (req.params.tab && req.params.tab !== "clips") throw fail(404);
 
   if (req.params.tab === "clips") {
-    // Twitch が一時的な "service error" を返したら、件数を下げて取り直す (24 → 12)
-    const get = async (filter) => {
-      for (const n of [24, 12]) {
-        const r = await softGql([["ClipsCardsGameQuery", { categorySlug: g, limit: n, cursor: null, criteria: { filter } }]]);
-        const gm = r && r[0] && r[0].game;
-        if (gm && gm.clips) return gm;
-        if (gm && !gm.clips && n === 12) return gm;
-      }
-      return null;
-    };
+    // クリップが 0 件のカテゴリーは gm.clips が undefined で返る（正常）。null は Twitch 側の一時エラー
+    const get = (filter) => retryFewer(async (n) => {
+      const r = await softGql([["ClipsCardsGameQuery", { categorySlug: g, limit: n, cursor: null, criteria: { filter } }]]);
+      return (r && r[0] && r[0].game) || null;
+    });
     let gm = await get("LAST_WEEK");
     // 直近1週間にクリップが無い小さなカテゴリーは、全期間にする
     if (gm && !(gm.clips && gm.clips.edges && gm.clips.edges.length)) gm = (await get("ALL_TIME")) || gm;
@@ -433,14 +424,13 @@ router.get(["/cat/:g", "/cat/:g/:tab"], page("category", async (req) => {
     options: { sort: "VIEWER_COUNT", recommendationsContext: { platform: "web" }, requestID: "wkt", tags: [] },
     sortTypeIsRecency: false, imageWidth: 440, includeCostreaming: false,
   }];
-  let d = null;
-  for (const n of [30, 12]) {
+  // 0 件のカテゴリーは game.streams が undefined で返る（正常）。null は Twitch 側の一時エラー
+  const d = await retryFewer(async (n) => {
     const r = await softGql([liveVars(n)]);
     const g0 = r && r[0] && r[0].game;
-    if (g0 && g0.streams) { d = r[0]; break; }
-    if (g0 && !g0.streams && d === null) d = r[0]; // 0 件のカテゴリーは正常
-  }
-  if (!d || !d.game) throw fail(404);
+    return g0 ? r[0] : null;
+  }, [30, 12]);
+  if (!d) throw fail(404);
   const st = d.game.streams || {};
   const edges = st.edges || [];
   return {
@@ -449,10 +439,10 @@ router.get(["/cat/:g", "/cat/:g/:tab"], page("category", async (req) => {
   };
 }));
 
-// チャンネル: /ch/名前 = 棚(ホーム)、/ch/名前/videos = 動画、/ch/名前/clips = クリップ
+// チャンネル: /ch/名前 = 棚(ホーム)、/ch/名前/videos = ビデオ、/ch/名前/clips = クリップ
+// ChannelVideoShelvesQuery が返すのは実測でこの 3 つだけ。他は n.title に落ちる
 const SHELF_TITLES = {
   LATEST_BROADCASTS: "最近の配信", LATEST_NON_BROADCASTS: "ハイライトとアップロード", TOP_CLIPS: "人気のクリップ",
-  ALL_VIDEOS: "すべての動画", LONG_VIDEOS: "長い動画", SHORT_VIDEOS: "短い動画",
 };
 const shelfItem = (i) => (i && i.slug ? clip(i) : vod(i));
 
@@ -474,29 +464,26 @@ router.get(["/ch/:u", "/ch/:u/:tab"], page("channel", async (req) => {
     const r = await soft(gql([["ChannelVideoShelvesQuery", { channelLogin: u, first: 6, cursor: null, options: null, includePreviewBlur: false }]], TTL));
     const edges = (r && r[0].user && r[0].user.videoShelves && r[0].user.videoShelves.edges) || [];
     const nodes = edges.map((e) => e && e.node).filter((n) => n && n.items && n.items.length);
-    // 棚のカードのアイコンは owner (動画) / broadcaster (クリップ) で欠けるのでまとめて補完
+    // 棚のカードのアイコンは owner (ビデオ) / broadcaster (クリップ) で欠けるのでまとめて補完
     shelves = await Promise.all(nodes.map(async (n) => ({
       heading: SHELF_TITLES[n.type] || n.title,
-      // 見出しの「すべて見る」の行き先(クリップの棚はクリップ、動画の棚は動画。それ以外はリンクなし)
+      // 見出しの「すべて見る」の行き先(クリップの棚はクリップ、ビデオの棚はビデオ。それ以外はリンクなし)
       more: n.type === "TOP_CLIPS" ? "clips" : /VIDEOS|BROADCASTS/.test(n.type) ? "videos" : "",
       cards: await fillAvatars(n.items.map(shelfItem).filter(Boolean)),
     })));
     shelves = shelves.filter((x) => x.cards.length);
-    if (!shelves.length) tab = "videos"; // 棚が取れない時は動画一覧にする
+    // 棚が 0 件のチャンネル（ビデオもクリップも無い）はホームのまま「ありません」を出す。
+    // ここでタブを切り替えると、中身が無いのに「ビデオ」タブが選ばれた状態になってしまう (§59)
   }
   if (tab !== "home") {
     const q = tab === "clips"
       ? ["ClipsCardsUserQuery", { login: u, limit: 24, cursor: null, criteria: { filter: "ALL_TIME" } }]
       : ["FilterableVideoTowerVideosQuery", { channelOwnerLogin: u, limit: 24, cursor: null, broadcastType: null, videoSort: "TIME", options: {}, includePreviewBlur: false }];
-    // Twitch が一時的な "service error" を返すと null になるので、件数を下げて取り直す (24 → 12)。
     // 最後まで失敗したら 0 件ではなくエラー画面にする (嘘の「ありません」を出さない)
-    const pick = (l) => l && l[0] && l[0].user && (tab === "clips" ? l[0].user.clips : l[0].user.videos);
-    const tries = [24, 12];
-    let con = null;
-    for (const n of tries) {
-      con = pick(await softGql([[q[0], { ...q[1], limit: n }]]));
-      if (con) break;
-    }
+    const con = await retryFewer(async (n) => {
+      const l = await softGql([[q[0], { ...q[1], limit: n }]]);
+      return (l && l[0] && l[0].user && (tab === "clips" ? l[0].user.clips : l[0].user.videos)) || null;
+    });
     if (!con) throw fail(502);
     const edges = con.edges || [];
     cards = uniqById(await fillAvatars(list(edges, tab === "clips" ? clip : vod)));
@@ -554,7 +541,7 @@ router.get("/l/:u", page("live", async (req) => {
   };
 }));
 
-// VOD再生 (/v/動画ID/チャンネル名 と、チャンネル名まで付けると、タイトルなどの詳細も出る)
+// VOD再生 (/v/ビデオID/チャンネル名 と、チャンネル名まで付けると、タイトルなどの詳細も出る)
 router.get(["/v/:id", "/v/:id/:u"], page("vod", async (req) => {
   const id = need(/^\d{1,15}$/.test(req.params.id) ? req.params.id : null);
   const u = login(str(req.params.u, 25));
