@@ -17,7 +17,7 @@ router.get("/", (req, res) => {
 // X
 router.use("/x", require("../controllers/other/x"));
 
-// Twitch
+// Twitch (ライブ/カテゴリー/チャンネル/VOD/クリップ)
 router.use("/ttv", require("../controllers/other/twitch"));
 
 // TV専用ルーティング（キャッシュとデータフェッチ）
