@@ -227,12 +227,26 @@ function nextShow(seg) {
   return { day, time: end && !isNaN(end) ? `${hhmm(start)} - ${hhmm(end)}` : hhmm(start), title: seg.title || "" };
 }
 
+// 一時的な失敗を許す版の gql。Twitch が "service error" を返したら null を返す（キャッシュしない）。
+// Twitch は同じ問い合わせでも数十秒単位で失敗したり直ったりするので、呼び出し側で件数を下げて再試行する。
+async function softGql(list) {
+  try { return await gql(list, 0); } catch (e) { return null; }
+}
+
+// 一覧は 1 ページだけ表示する (「もっと見る」は出さない)。
+// Twitch の GraphQL は cursor を渡すと "failed integrity check" で 2 ページ目を返さないため (実測)、
+// 続きを取る手段が無い。limit を増やす方法は Twitch 側が "service error" を返しやすく不安定だった。
+// 同じ ID が二重に来ることがあるので、先に出た方を残す。
+const uniqById = (cards) => {
+  const seen = new Set();
+  return cards.filter((c) => (c.id && seen.has(c.id) ? false : (seen.add(c.id), true)));
+};
+
 // ---- 入力チェック ----
 const login = (s) => (/^\w{1,25}$/.test(s) ? s.toLowerCase() : null);
 const slug = (s) => (/^[\w.-]{1,100}$/.test(s) ? s : null);
 const need = (v) => { if (!v) throw fail(400); return v; };
 const str = (v, max) => String(v || "").trim().slice(0, max);
-const cursor = (req) => str(req.query.cursor, 300) || null;
 
 // ---- 再生 ----
 // 再生用トークンを取る。取れなかった(Twitch側の本人確認で弾かれた等)場合は null。その時、画面は再生用のURLが無いというメッセージを出す
@@ -342,7 +356,7 @@ router.get("/suggest", async (req, res) => {
 // 検索
 router.get("/s", (req, res, next) => {
   // 空白（未入力・空白だけ）で検索したら、検索結果ではなくカテゴリー一覧へ
-  if (!str(req.query.q, 100)) return res.redirect(302, `${BASE}/cat`);
+  if (!str(req.query.q, 100)) return res.redirect(302, `${BASE}/`);
   next();
 }, page("search", async (req) => {
   const q = str(req.query.q, 100);
@@ -377,43 +391,61 @@ router.get("/s", (req, res, next) => {
 async function popularCategories() {
   const [d] = await gql([["BrowsePageAllDirectoriesQuery", { limit: 30, cursor: null, options: { sort: "VIEWER_COUNT", tags: [], requestID: "wkt" } }]], 5 * 60 * 1000);
   const c = d.directoriesWithTags || {};
-  return { mode: "list", g: "", name: "", cards: list(c.edges, game), next: null };
+  return { mode: "list", g: "", name: "", cards: list(c.edges, game) };
 }
 
-// カテゴリー: /cat = 人気のカテゴリー一覧、/cat/名前 = そのカテゴリーのライブ、/cat/名前/clips = そのカテゴリーのクリップ
-router.get(["/cat", "/cat/:g", "/cat/:g/:tab"], page("category", async (req) => {
-  const cur = cursor(req);
+// /cat はホーム (/other/ttv/) と同じ中身なので、旧 URL は 302 でホームへ送る (§52)。
+// /cat/名前・/cat/名前/clips はカテゴリー固有のページなので、そのまま表示する。
+router.get("/cat", (req, res) => res.redirect(302, `${BASE}/`));
+
+// カテゴリー: /cat/名前 = そのカテゴリーのライブ、/cat/名前/clips = そのカテゴリーのクリップ
+router.get(["/cat/:g", "/cat/:g/:tab"], page("category", async (req) => {
   if (!req.params.g) return popularCategories();
   const g = need(slug(str(req.params.g, 100)));
   if (req.params.tab && req.params.tab !== "clips") throw fail(404);
 
   if (req.params.tab === "clips") {
-    const get = (filter) => gql([["ClipsCardsGameQuery", { categorySlug: g, limit: 24, cursor: cur, criteria: { filter } }]], TTL).then((r) => r[0].game);
+    // Twitch が一時的な "service error" を返したら、件数を下げて取り直す (24 → 12)
+    const get = async (filter) => {
+      for (const n of [24, 12]) {
+        const r = await softGql([["ClipsCardsGameQuery", { categorySlug: g, limit: n, cursor: null, criteria: { filter } }]]);
+        const gm = r && r[0] && r[0].game;
+        if (gm && gm.clips) return gm;
+        if (gm && !gm.clips && n === 12) return gm;
+      }
+      return null;
+    };
     let gm = await get("LAST_WEEK");
     // 直近1週間にクリップが無い小さなカテゴリーは、全期間にする
-    if (gm && !cur && !(gm.clips && gm.clips.edges && gm.clips.edges.length)) gm = (await get("ALL_TIME")) || gm;
+    if (gm && !(gm.clips && gm.clips.edges && gm.clips.edges.length)) gm = (await get("ALL_TIME")) || gm;
     if (!gm) throw fail(404);
+    if (gm && !gm.clips) throw fail(502); // null = Twitch 側の一時エラー (0 件は { edges: [] })
     const con = gm.clips || {};
     const edges = con.edges || [];
     return {
       mode: "clips", g, name: gm.displayName, icon: art(gm.boxArtURL || firstGameArt(edges), 144, 192),
-      cards: await fillAvatars(list(edges, clip)),
-      next: con.pageInfo && con.pageInfo.hasNextPage && edges.length ? qs({ cursor: edges[edges.length - 1].cursor }) : null,
+      cards: uniqById(await fillAvatars(list(edges, clip))),
     };
   }
 
-  const [d] = await gql([["DirectoryPageGameQuery", {
-    slug: g, limit: 30, cursor: cur,
+  const liveVars = (n) => ["DirectoryPageGameQuery", {
+    slug: g, limit: n, cursor: null,
     options: { sort: "VIEWER_COUNT", recommendationsContext: { platform: "web" }, requestID: "wkt", tags: [] },
     sortTypeIsRecency: false, imageWidth: 440, includeCostreaming: false,
-  }]], TTL);
-  if (!d.game) throw fail(404);
+  }];
+  let d = null;
+  for (const n of [30, 12]) {
+    const r = await softGql([liveVars(n)]);
+    const g0 = r && r[0] && r[0].game;
+    if (g0 && g0.streams) { d = r[0]; break; }
+    if (g0 && !g0.streams && d === null) d = r[0]; // 0 件のカテゴリーは正常
+  }
+  if (!d || !d.game) throw fail(404);
   const st = d.game.streams || {};
   const edges = st.edges || [];
   return {
     mode: "live", g, name: d.game.displayName, icon: art(firstGameArt(edges), 144, 192),
-    cards: await fillAvatars(list(edges, (n) => live(n, n.broadcaster))),
-    next: st.pageInfo && st.pageInfo.hasNextPage && edges.length ? qs({ cursor: edges[edges.length - 1].cursor }) : null,
+    cards: uniqById(await fillAvatars(list(edges, (n) => live(n, n.broadcaster)))),
   };
 }));
 
@@ -428,7 +460,6 @@ router.get(["/ch/:u", "/ch/:u/:tab"], page("channel", async (req) => {
   const u = need(login(str(req.params.u, 25)));
   const t = req.params.tab;
   if (t && t !== "videos" && t !== "clips") throw fail(404);
-  const cur = cursor(req);
 
   // 紹介欄と存在確認は補助。取得に失敗してもページは表示する
   const [shell, about, [m]] = await Promise.all([
@@ -438,7 +469,7 @@ router.get(["/ch/:u", "/ch/:u/:tab"], page("channel", async (req) => {
   ]);
   if (!m.user) throw fail(404);
 
-  let tab = t || "home", shelves = [], cards = [], next = null;
+  let tab = t || "home", shelves = [], cards = [];
   if (tab === "home") {
     const r = await soft(gql([["ChannelVideoShelvesQuery", { channelLogin: u, first: 6, cursor: null, options: null, includePreviewBlur: false }]], TTL));
     const edges = (r && r[0].user && r[0].user.videoShelves && r[0].user.videoShelves.edges) || [];
@@ -455,19 +486,26 @@ router.get(["/ch/:u", "/ch/:u/:tab"], page("channel", async (req) => {
   }
   if (tab !== "home") {
     const q = tab === "clips"
-      ? ["ClipsCardsUserQuery", { login: u, limit: 24, cursor: cur, criteria: { filter: "ALL_TIME" } }]
-      : ["FilterableVideoTowerVideosQuery", { channelOwnerLogin: u, limit: 24, cursor: cur, broadcastType: null, videoSort: "TIME", options: {}, includePreviewBlur: false }];
-    const [l] = await gql([q], TTL);
-    const con = l.user && (tab === "clips" ? l.user.clips : l.user.videos);
-    const edges = (con && con.edges) || [];
-    cards = await fillAvatars(list(edges, tab === "clips" ? clip : vod));
-    next = con && con.pageInfo && con.pageInfo.hasNextPage && edges.length ? qs({ cursor: edges[edges.length - 1].cursor }) : null;
+      ? ["ClipsCardsUserQuery", { login: u, limit: 24, cursor: null, criteria: { filter: "ALL_TIME" } }]
+      : ["FilterableVideoTowerVideosQuery", { channelOwnerLogin: u, limit: 24, cursor: null, broadcastType: null, videoSort: "TIME", options: {}, includePreviewBlur: false }];
+    // Twitch が一時的な "service error" を返すと null になるので、件数を下げて取り直す (24 → 12)。
+    // 最後まで失敗したら 0 件ではなくエラー画面にする (嘘の「ありません」を出さない)
+    const pick = (l) => l && l[0] && l[0].user && (tab === "clips" ? l[0].user.clips : l[0].user.videos);
+    const tries = [24, 12];
+    let con = null;
+    for (const n of tries) {
+      con = pick(await softGql([[q[0], { ...q[1], limit: n }]]));
+      if (con) break;
+    }
+    if (!con) throw fail(502);
+    const edges = con.edges || [];
+    cards = uniqById(await fillAvatars(list(edges, tab === "clips" ? clip : vod)));
   }
 
   const au = about && about[0].user;
   const ach = au && au.channel;
   return {
-    u, tab, shelves, cards, next,
+    u, tab, shelves, cards,
     name: m.user.displayName,
     avatar: m.user.profileImageURL,
     banner: shell && httpUrl(shell.bannerImageURL) ? shell.bannerImageURL : "",
@@ -618,7 +656,6 @@ router.get(["/c/:id", "/c/:id/:u"], page("clip", async (req) => {
       title: c.title || "",
       views: c.viewCount,
       date: day(c.createdAt),
-      duration: dur(c.durationSeconds),
       game: c.game ? { name: c.game.displayName || c.game.name, slug: c.game.slug } : null,
       channel: c.broadcaster ? { login: c.broadcaster.login, name: c.broadcaster.displayName, avatar: c.broadcaster.profileImageURL, followers: c.broadcaster.followers ? c.broadcaster.followers.totalCount : null } : null,
       curator: c.curator ? c.curator.displayName : "",
