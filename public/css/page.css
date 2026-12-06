@@ -45,3 +45,36 @@ body, html {
   border-radius: 2px;
   font-size: 12px;
 }
+/* ── 文字サイズの段（§43）
+   カード内は「16 / 14 / 11」の 3 段に集約する。
+   ページ本文は 13px。
+   段を変えたい時は、下の 2 行を書き換えるだけで済む。 */
+:root {
+  --ttv-title: 1rem;       /* 16px カードのタイトル（タグ 11px に対して十分な差） */
+  --ttv-sub: 0.875rem;     /* 14px 配信者名・カテゴリー */
+  --ttv-badge: 0.6875rem;  /* 11px バッジ・タグ・サムネ上の数字 */
+  --ttv-body: 0.8125rem;   /* 13px ページ本文（ライブの説明など） */
+}
+.ttv-scale-title { font-size: var(--ttv-title); line-height: 1.375; }
+.ttv-scale-sub { font-size: var(--ttv-sub); line-height: 1.45; }
+.ttv-scale-badge { font-size: var(--ttv-badge); }
+.ttv-scale-text-body { font-size: var(--ttv-body); }
+.ttv-scale-input { font-size: 1.125rem; }               /* 検索欄 18px（iOS の自動ズーム回避も兼ねる） */
+/* カードは幅 180px 前後なので、カード内だけ 1 段落とす（§45）。
+   ページ本文やライブページの見出しは 16 / 14 のまま。 */
+.result-item .ttv-scale-title { font-size: 0.875rem; }  /* 14px */
+.result-item .ttv-scale-sub { font-size: 0.8125rem; }   /* 13px */
+.result-item .ttv-scale-badge { font-size: 0.6875rem; } /* 11px */
+/* カード内のテキストリンクは 1 行だと 20px しかないので、当たり判定だけ広げる（§45）。
+   padding と負の margin で相殺するので、行の高さは変わらない。 */
+.result-item p a { display: inline-block; padding-block: 3px; margin-block: -3px; }
+/* ── プレイヤーを画面の高さに収める（§51）
+   これが無いと、PC で横長のときプレイヤーが 16:9 のまま横に伸び続け、
+   下に「何も無い余白」が残って縦スクロールだけができる状態になる
+   幅 = min(100%, (画面の高さ - ヘッダー 80px - 余白 5.5rem) * 16/9) で頭打ちにする。
+   スマホ等で計算結果が狭くなりすぎる時は 100% を下回らない（min の第 1 引数）。 */
+#player {
+  width: min(100%, calc((100vh - 80px - 5.5rem) * 16 / 9));
+  width: min(100%, calc((100svh - 80px - 5.5rem) * 16 / 9)); /* iOS のツールバー込みで測る版 */
+  margin-inline: auto;
+}
