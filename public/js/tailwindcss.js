@@ -226,3 +226,46 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     robots.content = 'noindex, nofollow';
 });
+
+// ==========================================
+// === サムネ配信ドメインの自動選択 ===
+// ==========================================
+// 下の5つのドメインに実際にサムネ画像を読み込めるか試して、上から順に見て最初に読めたものを
+// cookie(wkt_ytimg)に保存する。サーバー(/wkt/back/vi/…)はこの cookie を見て、読めるドメインへリダイレクトする。
+// 全部ブロックされていたら "none" を保存 → 今まで通りサーバーが中継(プロキシ)する。
+// ※ 並び順 = 優先順位。サーバー側(controllers/tube/back.js の THUMB_HOSTS)に無いホスト名は使われない。
+(function () {
+    if (/(?:^|; )wkt_ytimg=/.test(document.cookie)) return; // 調査済み(6時間有効)
+
+    const HOSTS = [
+        ['i.ytimg.com', 'https://i.ytimg.com/vi/'],
+        ['s.ytimg.com', 'https://s.ytimg.com/vi/'],
+        ['img.youtube.com', 'https://img.youtube.com/vi/'],
+        ['ytimg.googleusercontent.com', 'https://ytimg.googleusercontent.com/vi/'],
+        ['wsrv.nl', 'https://wsrv.nl/?url=https://i.ytimg.com/vi/']
+    ];
+    const SAMPLE = 'dQw4w9WgXcQ/default.jpg'; // 調査用の小さいサムネ(ずっと残っている有名な動画)
+
+    // 実際に画像として読み込めるかで判定する(つながるだけでなく、/vi/ の画像を返すかまで確認できる)
+    const canLoad = (base) => new Promise((resolve) => {
+        const img = new Image();
+        const timer = setTimeout(() => resolve(false), 4000);
+        img.onload = () => { clearTimeout(timer); resolve(img.naturalWidth > 0); };
+        img.onerror = () => { clearTimeout(timer); resolve(false); };
+        img.src = base + SAMPLE;
+    });
+
+    // 他サイトのiframe/about:blank内でも保持されるよう、HTTPSでは SameSite=None; Secure を付ける(login.ejsと同じ)
+    const save = (value) => {
+        const base = 'wkt_ytimg=' + value + '; path=/; max-age=21600'; // ponytail: 6時間。回線が頻繁に変わるなら短くする
+        if (location.protocol !== 'https:') { document.cookie = base; return; }
+        document.cookie = base + '; SameSite=None; Secure';
+        document.cookie = base + '; SameSite=None; Secure; Partitioned';
+    };
+
+    // 5つ同時に試して、結果は上(優先順)から選ぶ
+    Promise.all(HOSTS.map(([, base]) => canLoad(base))).then((results) => {
+        const i = results.indexOf(true);
+        save(i === -1 ? 'none' : HOSTS[i][0]);
+    });
+})();
