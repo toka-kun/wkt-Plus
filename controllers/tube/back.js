@@ -32,6 +32,18 @@ function redirectNetlifyImage(res, url) {
   );
 }
 
+// ★ サムネの転送先ドメイン一覧。
+// ブラウザ(public/js/tailwindcss.js)が「通信できた一番上のドメイン」を cookie wkt_ytimg にホスト名で入れてくれる。
+// それをここで転送先URLに変換する。cookieが無い / none(全部ブロック) / 知らない値 のときは undefined になり、
+// 今まで通りサーバーが中継(プロキシ)する。優先順位は tailwindcss.js 側の並び順で決まる。
+const THUMB_HOSTS = new Map([
+  ["i.ytimg.com", (id, q) => `https://i.ytimg.com/vi/${id}/${q}`],
+  ["s.ytimg.com", (id, q) => `https://s.ytimg.com/vi/${id}/${q}`],
+  ["img.youtube.com", (id, q) => `https://img.youtube.com/vi/${id}/${q}`],
+  ["ytimg.googleusercontent.com", (id, q) => `https://ytimg.googleusercontent.com/vi/${id}/${q}`],
+  ["wsrv.nl", (id, q) => `https://wsrv.nl/?url=https://i.ytimg.com/vi/${id}/${q}`]
+]);
+
 router.get('/suggest', (req, res) => {
     const keyword = req.query.keyword;
     const options = {
@@ -100,6 +112,15 @@ router.get("/vi*", async (req, res) => {
     }
   });
   
+  // ユーザーが通信できるドメインが分かっていれば、そこへリダイレクトする(中継しない)
+  const toThumbUrl = THUMB_HOSTS.get(req.cookies && req.cookies.wkt_ytimg);
+  // 転送先URLに入れるのは「動画ID・画質が正しい形」のときだけ(変な文字でURLを細工されないため)
+  const redirectable = !!toThumbUrl && /^[\w-]{11}$/.test(videoId) && /^[a-z0-9_]+\.(jpg|webp)$/i.test(requestedQuality);
+  const redirectThumb = (quality) => {
+    res.set("Cache-Control", "private, max-age=3600"); // 転送先はユーザーごとに違うので、CDNには保存させない
+    return res.redirect(302, toThumbUrl(videoId, quality));
+  };
+
   let headersForwarded = false;
   let success = false;
   
@@ -107,7 +128,9 @@ router.get("/vi*", async (req, res) => {
     const targetUrl = videoId ? `https://i.ytimg.com/vi/${videoId}/${quality}` : `https://i.ytimg.com${urlPath}`;
     
     try {
+      // リダイレクトするときは HEAD で「その画質があるか」だけ確認する(画像の中身は中継しない)
       const request = await undici.request(targetUrl, {
+        method: redirectable ? "HEAD" : "GET",
         headers: {
           "User-Agent": user_agent,
           ...(range && { range })
@@ -117,6 +140,12 @@ router.get("/vi*", async (req, res) => {
       
       // 画像が存在した場合 (200 OK または 206 Partial Content)
       if (request.statusCode === 200 || request.statusCode === 206) {
+        
+        // 【通信できるドメインが分かっている場合】あった画質のURLへリダイレクトして終了
+        if (redirectable) {
+          await request.body.dump();
+          return redirectThumb(quality);
+        }
         
         // 【Netlify環境の場合】
         // 存在するURL（画質）が確定した時点で、Netlify Image CDNへリダイレクトして終了！
@@ -153,6 +182,8 @@ router.get("/vi*", async (req, res) => {
   
   // 全ての画質が取得できなかった場合の最終手段
   if (!success) {
+    if (redirectable) return redirectThumb(requestedQuality);
+
     if (isNetlify) {
       // Netlifyで万が一全て失敗した場合は、デフォルトURLを投げて委譲
       return redirectNetlifyImage(res, `https://i.ytimg.com${urlPath}`);
