@@ -234,9 +234,9 @@ window.addEventListener('DOMContentLoaded', () => {
 // cookie(wkt_ytimg)に保存する。サーバー(/wkt/back/vi/…)はこの cookie を見て、読めるドメインへリダイレクトする。
 // 全部ブロックされていたら "none" を保存 → 今まで通りサーバーが中継(プロキシ)する。
 // ※ 並び順 = 優先順位。サーバー側(controllers/tube/back.js の THUMB_HOSTS)に無いホスト名は使われない。
+// ※ cookie に入っているドメインでサムネが読めなかったら、もう一度調べ直して、結果が変わっていれば
+//    cookie を更新して読めなかった画像を読み込み直す(回線が変わった時の対策)。
 (function () {
-    if (/(?:^|; )wkt_ytimg=/.test(document.cookie)) return; // 調査済み(6時間有効)
-
     const HOSTS = [
         ['i.ytimg.com', 'https://i.ytimg.com/vi/'],
         ['s.ytimg.com', 'https://s.ytimg.com/vi/'],
@@ -255,6 +255,14 @@ window.addEventListener('DOMContentLoaded', () => {
         img.src = base + SAMPLE;
     });
 
+    // 5つ同時に試して、読めた一番上(優先順)のドメイン名を返す。全部だめなら 'none'
+    const probe = () => Promise.all(HOSTS.map(([, base]) => canLoad(base))).then((results) => {
+        const i = results.indexOf(true);
+        return i === -1 ? 'none' : HOSTS[i][0];
+    });
+
+    const getCookie = () => (document.cookie.match(/(?:^|; )wkt_ytimg=([^;]*)/) || [])[1];
+
     // 他サイトのiframe/about:blank内でも保持されるよう、HTTPSでは SameSite=None; Secure を付ける(login.ejsと同じ)
     const save = (value) => {
         const base = 'wkt_ytimg=' + value + '; path=/; max-age=21600'; // ponytail: 6時間。回線が頻繁に変わるなら短くする
@@ -263,9 +271,37 @@ window.addEventListener('DOMContentLoaded', () => {
         document.cookie = base + '; SameSite=None; Secure; Partitioned';
     };
 
-    // 5つ同時に試して、結果は上(優先順)から選ぶ
-    Promise.all(HOSTS.map(([, base]) => canLoad(base))).then((results) => {
-        const i = results.indexOf(true);
-        save(i === -1 ? 'none' : HOSTS[i][0]);
-    });
+    if (!getCookie()) probe().then(save); // 未調査(6時間たった場合も含む)なら調べる
+
+    // --- 読み込み失敗時の再調査 ---
+    // 読み込み直すときは URL に ?r=時刻 を付ける(付けないと、ブラウザが保存している古い転送先をまた使ってしまう。
+    // サーバーは ? 以降を無視するので、付けても問題ない)。1枚につき1回だけ。
+    const retry = (img) => {
+        if (img.dataset.wktRetried || !img.src.includes('/wkt/back/vi/')) return;
+        img.dataset.wktRetried = '1';
+        const u = new URL(img.src, location.href);
+        u.searchParams.set('r', Date.now());
+        img.src = u.href;
+    };
+
+    let phase = 0;      // 0:まだ 1:再調査中 2:再調査済み(1ページにつき1回だけ調べる)
+    let changed = false; // 再調査で読めるドメインが変わったか
+    const pending = new Set(); // 再調査中に読めなかった画像
+    // img の error は上に伝わらないので、キャプチャ(true)で拾う
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG' || !img.src.includes('/wkt/back/vi/')) return;
+        const current = getCookie();
+        if (!current || current === 'none') return; // 中継中の失敗は回線のせいではない(動画側の問題)ので対象外
+        if (phase === 2) { if (changed) retry(img); return; }
+        pending.add(img);
+        if (phase === 1) return;
+        phase = 1;
+        probe().then((now) => {
+            changed = now !== current;
+            if (changed) { save(now); pending.forEach(retry); }
+            pending.clear();
+            phase = 2;
+        });
+    }, true);
 })();
