@@ -26,7 +26,7 @@
         <span>戻る</span>
     </button>
 
-    <main class="mx-auto max-w-2xl px-4 pb-20 pt-20">
+    <main class="mx-auto max-w-2xl px-4 pb-4 pt-20">
         <h1 class="sr-only">X（Yahooリアルタイム検索）</h1>
     <form id="form" role="search" class="flex items-center gap-2">
             <button id="home" type="button" aria-label="ホーム（検索をリセット）" title="ホーム" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
@@ -74,7 +74,7 @@
                 <svg class="h-5 w-5 fill-current" aria-hidden="true"><use href="#i-caret-down"/></svg>
             </button>
         </div>
-        <p id="note" class="mt-5 text-center text-sm text-gray-400" aria-live="polite"></p>
+        <p id="note" class="mt-5 text-center text-sm text-gray-400 empty:mt-0" aria-live="polite"></p>
     </main>
     </div>
 
@@ -192,47 +192,6 @@
             emit(last, plain.length);
         }
 
-        // ---------- 動画 (HLS) ----------
-        let hlsLoading = null;
-        function loadHls() {
-            if (window.Hls) return Promise.resolve();
-            if (!hlsLoading) {
-                hlsLoading = new Promise((ok, ng) => {
-                    const s = document.createElement("script");
-                    s.src = "https://cdn.jsdelivr.net/npm/hls.js@1";
-                    s.onload = ok;
-                    s.onerror = ng;
-                    document.head.appendChild(s);
-                });
-            }
-            return hlsLoading;
-        }
-        async function playVideo(cell, src, poster) {
-            src = safeUrl(src);
-            if (!src) return;
-            const v = el("video", "w-full max-h-96 bg-black");
-            v.controls = true;
-            v.playsInline = true;
-            v.poster = poster;
-            cell.textContent = "";
-            cell.appendChild(v);
-            if (v.canPlayType("application/vnd.apple.mpegurl")) {
-                v.src = src;
-            } else {
-                try {
-                    await loadHls();
-                    if (!window.Hls.isSupported()) throw new Error("unsupported");
-                    const hls = new window.Hls();
-                    hls.loadSource(src);
-                    hls.attachMedia(v);
-                } catch (e) {
-                    cell.textContent = "この動画は再生できませんでした。「Xで開く」から見てください。";
-                    return;
-                }
-            }
-            v.play().catch(() => {});
-        }
-
         // ---------- アイコン (上のスプライトを参照) ----------
         const NS = "http://www.w3.org/2000/svg";
         function icon(name, cls) {
@@ -263,17 +222,11 @@
                 cell.style.aspectRatio = String(ratio);
                 const isVideo = m.type === "video";
                 const cls = "group block h-full w-full focus-visible:ring-inset " + FOCUS;
-                const open = isVideo ? el("button", cls) : el("a", cls);
-                if (isVideo) {
-                    open.type = "button";
-                    open.setAttribute("aria-label", "動画を再生");
-                    open.onclick = () => playVideo(cell, it.mediaUrl, thumb);
-                } else {
-                    open.href = safeUrl(it.mediaUrl) || thumb;
-                    open.target = "_blank";
-                    open.rel = "noopener noreferrer";
-                    open.setAttribute("aria-label", m.type === "youTube" ? "YouTubeの動画を開く" : "画像を開く");
-                }
+                const open = el("a", cls);
+                open.href = safeUrl(it.mediaUrl) || thumb;
+                open.target = "_blank";
+                open.rel = "noopener noreferrer";
+                open.setAttribute("aria-label", isVideo ? "動画を新しいタブで開く" : m.type === "youTube" ? "YouTubeの動画を開く" : "画像を開く");
                 const img = el("img", "absolute inset-0 h-full w-full object-cover");
                 img.src = thumb;
                 img.alt = "";
