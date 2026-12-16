@@ -422,7 +422,9 @@ router.get(["/cat/:g", "/cat/:g/:tab"], page("category", async (req) => {
     const edges = con.edges || [];
     return {
       mode: "clips", g, name: gm.displayName, icon: art(gm.boxArtURL || firstGameArt(edges), 144, 192),
-      cards: uniqById(await fillAvatars(list(edges, clip))),
+      // カテゴリーページのクリップはライブと同じく、カード左に配信者のアイコンを出す
+      // (カテゴリーのカバー(boxArt)は cover に入るので、ここでは外してテンプレートの channel.avatar に任せる)
+      cards: uniqById(await fillAvatars(list(edges, clip).map((c) => ({ ...c, cover: "" })))),
     };
   }
 
@@ -562,11 +564,13 @@ router.get("/l/:u", page("live", async (req) => {
 router.get(["/v/:id", "/v/:id/:u"], page("vod", async (req) => {
   const id = need(/^\d{1,15}$/.test(req.params.id) ? req.params.id : null);
   const u = login(str(req.params.u, 25));
-  const [t, meta] = await Promise.all([
+  const [t, meta, ab] = await Promise.all([
     token({ login: "", isLive: false, vodID: id, isVod: true }),
     u ? gql([["VideoMetadataQuery", { channelLogin: u, videoID: id }]], TTL).then((r) => r[0]).catch(() => null) : null,
+    u ? soft(gql([["ChannelRootAboutPanelQuery", { channelLogin: u, skipSchedule: true }]], 5 * 60 * 1000)) : null,
   ]);
   const video = meta && meta.video;
+  const abUser = ab && ab[0] && ab[0].user;
   return {
     id, u,
     title: (video && video.title) || "",
@@ -576,6 +580,8 @@ router.get(["/v/:id", "/v/:id/:u"], page("vod", async (req) => {
     views: video ? video.viewCount : null,
     date: video ? day(video.publishedAt) : "",
     followers: followersOf(meta && meta.user),
+    // Twitch の「◯◯さんについて」欄と同じ中身（紹介文は About パネルから）
+    about: (abUser && abUser.description) || "",
     src: t ? usher(`vod/v2/${id}`, t, false) : null,
   };
 }));
