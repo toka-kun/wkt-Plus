@@ -144,8 +144,9 @@
             <h2 class="mb-3 text-lg font-bold"><%= s.heading %></h2>
             <% if (s.kind === 'channel') { %>
             <%# Twitch の検索結果と同じ: 大きな丸アイコン + 名前 + フォロワー + 紹介文 + 次の配信 + 新着ビデオ %>
+            <div class="space-y-4">
                 <% s.cards.forEach(function (c) { %>
-                <div class="result-item min-w-0 py-5">
+                <div class="result-item min-w-0 rounded-xl border border-white/30 bg-white/[0.06] p-4 transition hover:border-white/50 hover:bg-white/[0.1] hover:!transform-none focus-within:border-white/50 sm:p-5">
                     <%# チャンネルは 1 件ずつ「アイコン + 名前 + 補足」の 2 列。名前とフォロワーは別々の行にして、
                         狭い幅でも truncate で消えないようにする（truncation-strategy: 折り返しを優先）。
                         アイコンは PC で 96px・スマホで 72px。行の高さに対して十分な大きさを保つ %>
@@ -198,7 +199,7 @@
             <% } else { %>
             <div class="grid gap-x-3 gap-y-5 <%= cols %>">
                 <% s.cards.forEach(function (c) { %>
-                <article class="result-item group block min-w-0 rounded-lg">
+                <article class="result-item group block min-w-0 rounded-xl border border-white/30 bg-white/[0.06] p-2 transition hover:border-white/50 hover:bg-white/[0.1] focus-within:border-white/50">
                     <a href="<%= c.href %>" class="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
                         <div class="relative overflow-hidden bg-gray-800 ring-1 ring-white/10 <%= shape %>">
                             <img src="<%= c.img %>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="h-full w-full object-cover">
