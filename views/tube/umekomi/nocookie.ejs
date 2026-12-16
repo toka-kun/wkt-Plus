@@ -591,6 +591,22 @@
                 frame.className = 'w-full border-0';
                 frame.style.height = '100vh';
 
+                // 埋め込みページの中では縦にスクロールさせない。読み込めたら中身の高さに合わせて、スクロールは親のページに任せる
+                frame.setAttribute('scrolling', 'no');
+                let loaded = false;
+                frame.addEventListener('load', function () {
+                    const doc = frame.contentDocument; // 同じサイトのページなので中身を読める
+                    if (!doc || !doc.body) return;
+                    doc.documentElement.style.overflow = 'hidden';
+                    const fit = function () { frame.style.height = doc.body.scrollHeight + 'px'; };
+                    fit();
+                    const RO = frame.contentWindow.ResizeObserver; // 画像の読み込みや幅の変化で高さが変わっても追従
+                    if (RO) new RO(fit).observe(doc.body);
+                    // 「もっと読み込む」で次のページに切り替わった時は、結果の先頭に戻る(そのままだと結果の途中が見える)
+                    if (loaded && results.getBoundingClientRect().top < 0) results.scrollIntoView();
+                    loaded = true;
+                });
+
                 results.replaceChildren(back, frame);
                 related.classList.add('hidden');
                 results.classList.remove('hidden');
