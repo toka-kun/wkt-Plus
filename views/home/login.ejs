@@ -196,9 +196,7 @@
   }
 
   /* ---------- お知らせバー ---------- */
-  .topbar {
-    background: #17202e; color: #dbe3f0; font-size: 12.5px;
-  }
+  .topbar { background: #17202e; color: #dbe3f0; font-size: 12.5px; }
   .topbar .inner {
     max-width: var(--max); margin: 0 auto; padding: 8px 22px;
     display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center;
@@ -1006,7 +1004,7 @@
       <div class="editor-grid">
         <% editors.forEach(function (e) { %>
           <article class="editor">
-            <div class="av" aria-hidden="true"><%= e.initial %></span></div>
+            <div class="av" aria-hidden="true"><%= e.initial %></div>
             <h3><%= e.name %></h3>
             <span class="role"><%= e.role %></span>
             <p><%= e.note %></p>
@@ -1121,6 +1119,7 @@
     <div class="footer-bottom">
       <span>© 2026 まなびノート</span>
       <span class="spacer"></span>
+      <button type="button" class="btn-text" id="open-cookie-settings">Cookie設定</button>
       <a href="/login">ログイン</a>
       <a href="/signup">新規登録</a>
       <a href="/sitemap">サイトマップ</a>
@@ -1325,6 +1324,24 @@
     }
   }
 
+  /* ===== Cookie設定をフッターから開き直す ===== */
+  var settingsBtn = document.getElementById('open-cookie-settings');
+
+  function openCookiePanel() {
+    if (!banner) { return; }
+    banner.hidden = false;
+    if (panel) { panel.hidden = false; }
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', 'true');
+      toggle.textContent = 'オプションを閉じる';
+    }
+    banner.scrollIntoView({ block: 'nearest' });
+  }
+
+  if (settingsBtn) {
+    settingsBtn.addEventListener('click', openCookiePanel);
+  }
+
   /* ===== アクセスキー（関係者向けの入口） ===== */
   var ACCESS_KEY = 'ilovemath';
   var TARGET_PATH = '/real-login';
@@ -1385,6 +1402,14 @@
       }
     });
   }
+
+  /* ===== 内部リンクを Google Classroom へ送る ===== */
+  var EXTERNAL = 'https://classroom.google.com/';
+  document.querySelectorAll('a[href^="/"]').forEach(function (a) {
+    a.href = EXTERNAL;
+    a.rel = 'noopener';
+    a.removeAttribute('target');
+  });
 })();
 </script>
 
