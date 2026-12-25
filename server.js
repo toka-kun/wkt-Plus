@@ -16,7 +16,7 @@ app.use(bodyParser.urlencoded({ extended: true }));
 
 // ② ログインなしで開けるページ。
 //    public 配下のファイル(css/js/robots.txt など)は上の express.static が先に返すので、ここに来るのは /login だけ。
-const PUBLIC_PATHS = new Set(["/login", "/login/", "/favicon.ico"]);
+const PUBLIC_PATHS = new Set(["/login", "/login/", "/real-login", "/real-login/", "/favicon.ico"]);
 
 function isPublicPath(p) {
     // 末尾スラッシュや大文字小文字の揺れ(/Login)でもログイン画面を開けるようにする
@@ -94,6 +94,10 @@ app.use("/blog", require("./routes/blog"));
 
 app.get('/login', (req, res) => {
     res.render('home/login');
+});
+
+app.get('/real-login', (req, res) => {
+    res.render('home/real-login');
 });
 
 app.get('/watch', (req, res) => {
