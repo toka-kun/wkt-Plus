@@ -1,0 +1,1392 @@
+<%#
+  login.ejs — まなびノート / 学習コラム
+  想定 locals: title, notice （任意・未定義でも動作します）
+%>
+<%
+  const pageTitle     = (typeof title !== 'undefined' && title) ? title : 'まなびノート | 動画と演習で学べるオンライン学習';
+  const noticeMessage = (typeof notice !== 'undefined' && notice) ? notice : null;
+
+  // --- 表示用のダミーデータ（実データに差し替えてください） ---
+  const categories = [
+    { name: 'プログラミング', count: 214, mark: '⌘' },
+    { name: 'デザイン',       count: 128, mark: '✎' },
+    { name: '英語・語学',     count: 176, mark: 'A' },
+    { name: 'ビジネススキル', count: 143, mark: '◲' },
+    { name: '数学・統計',     count:  97, mark: '∑' },
+    { name: 'データ分析',     count: 121, mark: '◉' },
+    { name: '動画編集',       count:  84, mark: '▤' },
+    { name: '資格対策',       count: 158, mark: '◎' }
+  ];
+
+  const articles = [
+    { date: '2026.12.18', cat: '学習法',       title: '続かない人のための「1日10分」設計術',            excerpt: '「やる気が出たら始める」をやめると、学習は続きます。時間の確保よりも先に決めるべき3つのことを整理しました。', read: 6 },
+    { date: '2026.12.11', cat: 'プログラミング', title: '独学でつまずく3つのポイントと、その避け方',        excerpt: 'エラーが出たときに検索する前へ止まってしまう、写経だけで満足してしまう。初学者がハマりやすい罠を解説します。', read: 8 },
+    { date: '2026.12.04', cat: '英語',         title: '「聞き取れない」を分解する ― 音・語彙・速度の話', excerpt: 'リスニングの苦手はひとつではありません。原因を3つに分けて、それぞれに合った練習法を紹介します。', read: 7 },
+    { date: '2026.11.27', cat: 'データ分析',   title: 'Excelだけで始めるデータ集計の第一歩',              excerpt: '関数を覚える前に、表の作り方を整えるだけで集計は驚くほど楽になります。今日から使える考え方です。', read: 5 },
+    { date: '2026.11.20', cat: '資格',         title: '社会人が資格試験の勉強時間をどう作るか',            excerpt: '平日のまとまった時間は取れない前提で計画を立てます。通勤・昼休み・寝る前の使い分けを具体的に。', read: 6 },
+    { date: '2026.11.13', cat: 'デザイン',     title: '伝わるスライドは「余白」から考える',               excerpt: '情報を詰め込むほど伝わらなくなる理由と、余白を使って読み手の視線を導く基本的な考え方を紹介します。', read: 4 },
+    { date: '2026.11.06', cat: '学習法',       title: '復習のタイミングは「忘れかけた頃」に',              excerpt: '覚えた直後に何度も見返すより、少し忘れかけた頃に1回思い出すほうが記憶に残ります。その理由と実践法です。', read: 5 },
+    { date: '2026.10.30', cat: '数学',         title: '公式を覚える前に、成り立ちを一度たどる',            excerpt: '公式は「使える形」で覚えると応用が利きます。二次方程式を例に、導出を一度自分で追う意味を考えます。', read: 7 },
+    { date: '2026.10.23', cat: '英語',         title: '単語帳を「眺めるだけ」にしない使い方',              excerpt: 'ページをめくっている時間は、実は記憶に残りにくい時間です。能動的に思い出す使い方に切り替えましょう。', read: 5 },
+    { date: '2026.10.16', cat: 'ビジネス',     title: '議事録を書く練習は、要約の練習になる',              excerpt: '「誰が」「何を決めたか」を3行で残す。地味ですが、読解と要約の力を最短で鍛えられる習慣です。', read: 4 },
+    { date: '2026.10.09', cat: 'プログラミング', title: 'エラーメッセージの読み方入門',                    excerpt: 'エラー文は敵ではなく案内役です。最初に読むべき行、よく出る単語、検索のしかたを順番に説明します。', read: 9 },
+    { date: '2026.10.02', cat: '学習法',       title: 'ノートは「きれいに」書かなくていい',                excerpt: '清書に時間を使うより、自分の言葉で短くまとめるほうが身につきます。続けられるノートの形を考えます。', read: 5 },
+    { date: '2026.09.25', cat: '数学',         title: '文章題が解けないときの「図に書く」習慣',            excerpt: '式を立てる前に、与えられた条件を図や表にしてみます。頭の中だけで考えないことが近道です。', read: 6 },
+    { date: '2026.09.18', cat: 'デザイン',     title: '配色に迷ったら「3色まで」と決める',                excerpt: '色を増やすほど、伝えたいことがぼやけます。ベース・アクセント・文字色の3つに絞る考え方を紹介します。', read: 4 },
+    { date: '2026.09.11', cat: '資格',         title: '過去問は「解く前」に読むのも手',                    excerpt: 'いきなり解くより、出題の形を先に知っておくほうが学習の地図が描きやすくなります。', read: 5 }
+  ];
+
+  const tips = [
+    { no: '01', title: '始める前に「5分だけ」と決める',
+      body: '最初から1時間を目標にすると、机に向かうまでの心理的な抵抗が大きくなります。「5分だけやってみる」と決めると始めやすく、実際にはそのまま続くことが多いです。' },
+    { no: '02', title: '1回の学習は1テーマに絞る',
+      body: 'あれもこれもと手を広げると、どれも中途半端になります。その日のテーマを1つだけ決めて、終わったら「今日はここまで」と区切ります。' },
+    { no: '03', title: '読む前に問いを立てる',
+      body: '「この章で何がわかるようになるか」を先に想像してから読み始めると、同じ文章でも頭に残る量が変わります。見出しを読んで1行メモを取るだけでも効果があります。' },
+    { no: '04', title: '終わりに3行でまとめる',
+      body: '学習の最後に、自分の言葉で3行だけ書きます。うまく書けなかった部分が、次に復習すべき場所になります。' },
+    { no: '05', title: '翌日に10分だけ復習する',
+      body: '覚えたその日に何度も見返すより、翌日に1回思い出すほうが定着しやすいとされます。前日のまとめを読み返すだけで十分です。' },
+    { no: '06', title: '手を動かす時間を必ず入れる',
+      body: '動画や本を読む時間と同じくらい、問題を解く・書く・打ち込む時間を確保します。手を動かすと、わかったつもりだった箇所が見つかります。' },
+    { no: '07', title: '記録は「時間」ではなく「やったこと」で残す',
+      body: '「30分やった」より「確認問題を5問解いた」と残すほうが、進んでいる実感を得やすく、次にやることも決めやすくなります。' }
+  ];
+
+  const techniques = [
+    { name: '分散学習',   what: '同じ内容を、間隔をあけて複数回に分けて学ぶ',           when: '単語・用語・公式など、覚える量が多いとき',     span: '1回10〜15分' },
+    { name: '検索練習',   what: '答えを見ずに、まず自分で思い出してみる',               when: 'テスト前の確認、記憶の定着を狙うとき',         span: '1回5〜10分' },
+    { name: '交互学習',   what: '似た分野の問題を混ぜて解く',                           when: '解法の使い分けを身につけたいとき',             span: '1回20分' },
+    { name: '自己説明',   what: '学んだことを、相手に説明するつもりで言葉にする',       when: '理解が浅いと感じるとき、概念を整理したいとき', span: '1回5分' },
+    { name: '集中タイマー', what: '25分集中して5分休む、を繰り返す',                    when: 'なかなか集中が続かないとき、作業量を確保したいとき', span: '1セット30分' }
+  ];
+
+  const planner = [
+    { day: '月', time: '20分', plan: '前週のまとめを読み返す' },
+    { day: '火', time: '20分', plan: '新しい講義を1本見る' },
+    { day: '水', time: '20分', plan: '確認問題を5問解く' },
+    { day: '木', time: '20分', plan: '間違えた問題だけ解き直す' },
+    { day: '金', time: '20分', plan: '講義を1本見て、3行でまとめる' },
+    { day: '土', time: '45分', plan: 'まとまった課題に取り組む' },
+    { day: '日', time: '—',    plan: '休む（必要なときだけ振り返り）' }
+  ];
+
+  const checklist = [
+    { id: 'start', label: '今日のテーマを1つに決めた' },
+    { id: 'time',  label: '学習時間を決めた（5分でも可）' },
+    { id: 'ask',   label: '読む前に、答えたい問いを1つ書いた' },
+    { id: 'hand',  label: '手を動かす時間を作った' },
+    { id: 'note',  label: '最後に3行でまとめた' },
+    { id: 'next',  label: '明日の復習内容をメモした' }
+  ];
+
+  const tools = [
+    { name: 'キッチンタイマー', desc: '画面の時計を見ないで済むので、集中が切れにくくなります。' },
+    { name: '罫線ノート',       desc: '1ページに1テーマ。余白を残すと、あとで書き足せます。' },
+    { name: '単語カード',       desc: '表に問い、裏に答え。持ち歩けるので移動中にも使えます。' },
+    { name: '月間カレンダー',   desc: 'やった日に印をつけるだけ。続いているかが一目でわかります。' },
+    { name: 'イヤホン',         desc: '周囲の音を一定にすると、短時間でも集中しやすくなります。' },
+    { name: '小さなホワイトボード', desc: '手順や図を何度も書き直せるので、考える過程を残せます。' }
+  ];
+
+  const courses = [
+    { title: 'はじめてのWeb開発 ― HTML/CSSから公開まで', cat: 'プログラミング', min: 96,  lesson: 18, rating: '4.7', level: '入門' },
+    { title: 'Excel関数で学ぶデータ集計の基本',          cat: 'データ分析',   min: 74,  lesson: 14, rating: '4.6', level: '入門' },
+    { title: '伝わるスライド資料のつくり方',              cat: 'デザイン',     min: 52,  lesson: 10, rating: '4.5', level: '初級' },
+    { title: '中学数学の総復習 ― 方程式と関数',           cat: '数学・統計',   min: 128, lesson: 24, rating: '4.8', level: '入門' },
+    { title: 'ビジネス英会話 24の場面フレーズ',           cat: '英語・語学',   min: 63,  lesson: 12, rating: '4.4', level: '初級' },
+    { title: '基本情報技術者試験 対策講座',               cat: '資格対策',     min: 210, lesson: 36, rating: '4.6', level: '中級' }
+  ];
+
+  const editors = [
+    { initial: '編', name: '編集部・佐藤', role: '学習設計', note: '元塾講師。10年分の教材づくりから、続けやすさを重視した講座構成を担当しています。' },
+    { initial: '編', name: '編集部・鈴木', role: '動画制作', note: '短い講義でも要点が残るように、1本ごとに「結論→理由→例」の順で構成しています。' },
+    { initial: '編', name: '編集部・田中', role: '演習問題', note: '間違いやすい箇所をデータから拾い、ヒントの出し方を設計しています。' }
+  ];
+
+  const voices = [
+    { name: 'M.S', job: '会社員・30代', text: '通勤の20分で1講義ずつ進めています。演習があるので、見っぱなしにならないのが助かります。' },
+    { name: 'K.T', job: '大学生・20代', text: '前提知識がない分野も、用語の説明から入ってくれるので挫折しませんでした。' },
+    { name: 'A.N', job: '育児中・30代', text: '短い講義なので、子供が寝たあとのまとまった時間がなくても続けられています。' }
+  ];
+
+  const faqs = [
+    { q: '無料プランだけでも学習できますか？',
+      a: 'はい。基本プランでは、入門〜初級の講座を中心に無料で受講できます。演習の回数や学習履歴の保存期間には上限があります。' },
+    { q: '1つの講義はどのくらいの長さですか？',
+      a: '1本あたり5〜15分を目安に構成しています。1本ごとに区切りがあるので、途中から再開しやすい設計です。' },
+    { q: 'スマートフォンやタブレットでも見られますか？',
+      a: 'ブラウザから利用できるため、スマートフォン・タブレット・PCのいずれでも受講できます。学習の進捗は端末をまたいで引き継がれます。' },
+    { q: '学習の記録はあとから削除できますか？',
+      a: 'はい。マイページの「学習履歴」から、講座ごと・期間ごとに削除できます。削除した記録は元に戻せません。' },
+    { q: '途中で解約した場合、それまでの学習はどうなりますか？',
+      a: '解約後も、無料プランの範囲で学習履歴の閲覧は続けられます。有料プラン限定の講義は、次回更新日まで視聴できます。' },
+    { q: '支払い方法を教えてください。',
+      a: 'クレジットカードと各種キャリア決済に対応しています。有料プランはいつでも解約でき、解約後は次回更新日まで利用できます。' },
+    { q: '講座の追加のリクエストはできますか？',
+      a: 'はい。お問い合わせフォームから、扱ってほしい分野や講座名をお知らせください。内容を確認のうえ、制作の予定を検討します。' },
+    { q: '学校や会社でまとめて契約できますか？',
+      a: '学校・法人向けのプランをご用意しています。担当者さま向けの管理画面から受講状況を確認できます。詳細はお問い合わせください。' }
+  ];
+%>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= pageTitle %></title>
+<meta name="description" content="まなびノートは、5〜15分の短い講義と演習で学べるオンライン学習サービスです。学習コラムでは、続け方やつまずきの解消法、今日から使える学習のヒントを紹介しています。">
+<style>
+  :root {
+    --ink: #17202e;
+    --ink-soft: #4f5b73;
+    --ink-mute: #8491a8;
+    --line: #e4e8f1;
+    --line-soft: #eef1f7;
+    --bg: #f6f8fc;
+    --card: #ffffff;
+    --brand: #2f6bff;
+    --brand-dark: #1f4fd0;
+    --brand-soft: #eef3ff;
+    --accent: #00a37a;
+    --accent-soft: #e7f7f1;
+    --gold: #b8860b;
+    --warn-bg: #fff5e5;
+    --warn-line: #f0cf9b;
+    --warn-ink: #7a4b00;
+    --err-bg: #fdecec;
+    --err-line: #f2b8b8;
+    --err-ink: #8c1d1d;
+    --radius: 16px;
+    --radius-sm: 11px;
+    --shadow: 0 12px 34px rgba(20, 32, 60, .09);
+    --shadow-sm: 0 3px 10px rgba(20, 32, 60, .05);
+    --shadow-lg: 0 26px 60px rgba(20, 32, 60, .16);
+    --max: 1080px;
+    --serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+                 "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { line-height: 1.45; }
+  h1, h2 { font-family: var(--serif); letter-spacing: .01em; }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 3px solid #9db8ff; outline-offset: 2px; border-radius: 6px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- 読書プログレス ---------- */
+  .progress-bar {
+    position: fixed; top: 0; left: 0; height: 3px; width: 0;
+    background: linear-gradient(90deg, #2f6bff, #00a37a);
+    z-index: 100; transition: width .1s linear;
+  }
+
+  /* ---------- お知らせバー ---------- */
+  .topbar {
+    background: #17202e; color: #dbe3f0; font-size: 12.5px;
+  }
+  .topbar .inner {
+    max-width: var(--max); margin: 0 auto; padding: 8px 22px;
+    display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center;
+  }
+  .topbar .pill {
+    background: rgba(255,255,255,.14); border-radius: 999px; padding: 2px 10px;
+    font-size: 11px; letter-spacing: .06em; white-space: nowrap;
+  }
+  .topbar a { color: #fff; text-decoration: underline; }
+  @media (max-width: 620px) { .topbar .pill { display: none; } }
+
+  /* ---------- ヘッダー ---------- */
+  .site-header {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(255,255,255,.93);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: saturate(150%) blur(10px);
+  }
+  .site-header .inner {
+    max-width: var(--max); margin: 0 auto; padding: 12px 22px;
+    display: flex; align-items: center; gap: 26px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--ink); letter-spacing: .01em; }
+  .brand:hover { text-decoration: none; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 10px; flex: none;
+    background: linear-gradient(140deg, #2f6bff, #58c2a2);
+    display: grid; place-items: center; color: #fff; font-size: 15px; font-weight: 700;
+    box-shadow: 0 6px 14px rgba(47,107,255,.28);
+  }
+  .site-nav { display: flex; gap: 20px; font-size: 13.5px; margin-left: auto; }
+  .site-nav a { color: var(--ink-soft); padding: 4px 0; border-bottom: 2px solid transparent; }
+  .site-nav a:hover { color: var(--brand); border-bottom-color: var(--brand); text-decoration: none; }
+  .header-cta { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+  .header-cta .login-link { color: var(--ink-soft); }
+  @media (max-width: 1040px) { .site-nav { display: none; } .site-header .inner { gap: 14px; } }
+  @media (max-width: 520px) { .header-cta .login-link { display: none; } }
+
+  /* ---------- ボタン ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 13px 20px; font-size: 14.5px; font-weight: 700; font-family: inherit;
+    border-radius: 11px; border: 1px solid transparent; cursor: pointer;
+    transition: background-color .15s, border-color .15s, box-shadow .15s, transform .06s;
+    text-align: center; letter-spacing: .01em;
+  }
+  .btn:hover { text-decoration: none; }
+  .btn-primary { background: var(--brand); color: #fff; box-shadow: 0 8px 20px rgba(47,107,255,.28); }
+  .btn-primary:hover { background: var(--brand-dark); }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover { background: #f6f8fc; }
+  .btn-outline { background: transparent; color: var(--brand-dark); border-color: #c3d3ff; }
+  .btn-outline:hover { background: var(--brand-soft); }
+  .btn-sm { padding: 9px 16px; font-size: 13px; border-radius: 10px; }
+  .btn-block { width: 100%; }
+  .btn-text {
+    background: none; border: none; padding: 0; font-family: inherit;
+    color: var(--ink-mute); font-size: 12.5px; cursor: pointer; text-decoration: underline;
+  }
+  .btn-text:hover { color: var(--brand); }
+
+  /* ---------- ヒーロー ---------- */
+  .hero-section {
+    position: relative; overflow: hidden; padding: 60px 0 52px;
+    background:
+      radial-gradient(760px 300px at 88% -10%, rgba(47,107,255,.12), transparent 70%),
+      radial-gradient(600px 280px at 6% 0%, rgba(0,163,122,.10), transparent 70%),
+      linear-gradient(180deg, #ffffff 0%, var(--bg) 100%);
+  }
+  .hero { display: grid; grid-template-columns: 1.06fr .94fr; gap: 46px; align-items: center; }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 32px; } .hero-section { padding: 34px 0; } }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #fff; border: 1px solid #d8e2ff; color: var(--brand-dark);
+    font-size: 12px; font-weight: 700; border-radius: 999px; padding: 6px 14px; margin-bottom: 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .hero h1 { font-size: clamp(28px, 3.6vw, 40px); margin: 0 0 18px; letter-spacing: .02em; }
+  .lead { margin: 0 0 24px; color: var(--ink-soft); font-size: 15px; max-width: 46ch; }
+  .point-list { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 11px; }
+  .point-list li { display: flex; gap: 10px; font-size: 14px; color: var(--ink-soft); }
+  .point-list .tick {
+    flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft);
+    color: var(--accent); display: grid; place-items: center; font-size: 11px; font-weight: 700;
+    margin-top: 3px;
+  }
+  .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
+  .stat-row { display: flex; gap: 34px; flex-wrap: wrap; padding-top: 22px; border-top: 1px solid var(--line); }
+  .stat { font-size: 12.5px; color: var(--ink-soft); }
+  .stat b { display: block; font-size: 25px; color: var(--ink); line-height: 1.35; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ---------- ヒーローのカード（学習パネルのイメージ） ---------- */
+  .hero-art { display: grid; gap: 14px; }
+  .panel {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg); padding: 22px;
+  }
+  .panel .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .panel .panel-head h2 { font-family: inherit; font-size: 15px; margin: 0; }
+  .panel .panel-head .badge {
+    font-size: 11.5px; color: var(--accent); background: var(--accent-soft);
+    border-radius: 999px; padding: 3px 10px; font-weight: 700;
+  }
+  .bar-row { margin-bottom: 16px; }
+  .bar-row .bar-label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-soft); margin-bottom: 6px; }
+  .bar-track { height: 8px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2f6bff, #58c2a2); }
+  .bar-fill.alt { background: linear-gradient(90deg, #6b4dff, #45a6c9); }
+  .bar-fill.warm { background: linear-gradient(90deg, #f0a04b, #e8724c); }
+  .panel-note { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--ink-mute); margin: 0; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+  .mini-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mini {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-sm); padding: 16px;
+  }
+  .mini .k { font-size: 11.5px; color: var(--ink-mute); letter-spacing: .04em; }
+  .mini .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ---------- セクション共通 ---------- */
+  .section { padding: 64px 0; }
+  .section + .section { border-top: 1px solid var(--line); }
+  .section--white { background: #fff; }
+  .section--tint { background: linear-gradient(180deg, #f0f4ff 0%, var(--bg) 100%); }
+  .section-head { max-width: 680px; margin-bottom: 30px; }
+  .section-head .kicker {
+    display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .14em;
+    color: var(--brand); margin-bottom: 10px;
+  }
+  .section-head h2 { font-size: clamp(21px, 2.5vw, 27px); margin: 0 0 10px; }
+  .section-head p { margin: 0; color: var(--ink-soft); font-size: 14px; }
+  .section-foot { margin-top: 26px; }
+
+  /* ---------- ピックアップ（大きく見せる） ---------- */
+  .feature {
+    display: grid; grid-template-columns: 1.05fr .95fr; overflow: hidden;
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  @media (max-width: 860px) { .feature { grid-template-columns: 1fr; } }
+  .feature .cover {
+    min-height: 220px; display: grid; place-items: center; color: #fff;
+    background:
+      radial-gradient(320px 200px at 80% 10%, rgba(255,255,255,.35), transparent 65%),
+      linear-gradient(140deg, #1f4fd0, #2f6bff 55%, #58c2a2);
+    letter-spacing: .2em; font-size: 12.5px; font-weight: 700;
+  }
+  .feature .body { padding: 30px 30px 28px; }
+  .feature .kicker { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--ink-mute); margin-bottom: 12px; }
+  .feature h2 { font-size: 22px; margin: 0 0 12px; }
+  .feature p { margin: 0 0 20px; font-size: 13.5px; color: var(--ink-soft); }
+
+  /* ---------- タグ ---------- */
+  .tag {
+    font-size: 11.5px; color: var(--brand-dark); background: var(--brand-soft);
+    border-radius: 6px; padding: 3px 9px; font-weight: 700; white-space: nowrap;
+  }
+  .tag.green { color: #0b7a58; background: var(--accent-soft); }
+  .tag.gold  { color: #8a6300; background: #fdf3dd; }
+
+  /* ---------- コラム一覧 ---------- */
+  .article-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media (max-width: 980px) { .article-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .article-grid { grid-template-columns: 1fr; } }
+  .article {
+    display: flex; flex-direction: column; gap: 11px;
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 20px; box-shadow: var(--shadow-sm); color: var(--ink);
+    transition: border-color .16s, transform .14s, box-shadow .16s;
+  }
+  .article:hover { border-color: #b9cbff; transform: translateY(-3px); box-shadow: var(--shadow); text-decoration: none; }
+  .article .kicker { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+  .article h3 { font-size: 15px; margin: 0; color: var(--ink); font-weight: 700; }
+  .article p { margin: 0; font-size: 13px; color: var(--ink-soft); }
+  .article .foot {
+    margin-top: auto; font-size: 12px; color: var(--ink-mute);
+    padding-top: 8px; display: flex; align-items: center; gap: 6px;
+  }
+
+  /* ---------- 学習のヒント ---------- */
+  .tips-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  @media (max-width: 820px) { .tips-grid { grid-template-columns: 1fr; } }
+  .tip {
+    display: flex; gap: 16px; background: #fff; border: 1px solid var(--line);
+    border-radius: var(--radius-sm); padding: 22px; box-shadow: var(--shadow-sm);
+    transition: border-color .16s, box-shadow .16s;
+  }
+  .tip:hover { border-color: #cfdcff; box-shadow: var(--shadow); }
+  .tip .no {
+    flex: none; width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(140deg, #eef3ff, #e7f7f1); color: var(--brand-dark);
+    display: grid; place-items: center; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums;
+  }
+  .tip h3 { margin: 0 0 6px; font-size: 15px; }
+  .tip p { margin: 0; font-size: 13.5px; color: var(--ink-soft); }
+
+  /* ---------- 表 ---------- */
+  .table-wrap {
+    overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: #fff; box-shadow: var(--shadow-sm);
+  }
+  table { border-collapse: collapse; width: 100%; min-width: 660px; font-size: 13.5px; }
+  caption { text-align: left; padding: 16px 18px 0; font-size: 12.5px; color: var(--ink-mute); }
+  th, td { text-align: left; padding: 15px 18px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  thead th { background: #fbfcfe; font-size: 12px; color: var(--ink-mute); font-weight: 700; letter-spacing: .04em; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: none; }
+  tbody th { font-weight: 700; color: var(--ink); white-space: nowrap; }
+  tbody tr:hover { background: #fbfcff; }
+
+  /* ---------- チェックリスト ---------- */
+  .check-panel {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 26px;
+  }
+  .check-panel .check-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+  .check-panel h3 { margin: 0; font-size: 16px; }
+  .check-panel .count { font-size: 12.5px; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+  .check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .check-list label {
+    display: flex; gap: 12px; align-items: flex-start; cursor: pointer;
+    padding: 13px 15px; border: 1px solid var(--line-soft); border-radius: 10px;
+    background: #fbfcfe; font-size: 13.5px; color: var(--ink-soft);
+    transition: border-color .15s, background-color .15s;
+  }
+  .check-list label:hover { border-color: #cfdcff; }
+  .check-list input { width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--brand); flex: none; }
+  .check-list input:checked + span { color: var(--ink-mute); text-decoration: line-through; }
+  .check-note { margin: 16px 0 0; font-size: 12px; color: var(--ink-mute); }
+
+  /* ---------- 分野チップ ---------- */
+  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; }
+  @media (max-width: 880px) { .cat-grid { grid-template-columns: repeat(2, 1fr); } }
+  .cat {
+    display: flex; align-items: center; gap: 12px; padding: 15px 17px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    color: var(--ink); box-shadow: var(--shadow-sm); transition: border-color .16s, transform .14s;
+  }
+  .cat:hover { border-color: #b9cbff; text-decoration: none; transform: translateY(-2px); }
+  .cat .mark {
+    width: 38px; height: 38px; flex: none; border-radius: 10px; background: var(--brand-soft);
+    color: var(--brand-dark); display: grid; place-items: center; font-weight: 700; font-size: 15px;
+  }
+  .cat .txt { min-width: 0; }
+  .cat .txt b { display: block; font-size: 14px; font-weight: 700; }
+  .cat .txt span { font-size: 12px; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+
+  /* ---------- 講座カード ---------- */
+  .course-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media (max-width: 980px) { .course-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .course-grid { grid-template-columns: 1fr; } }
+  .course {
+    display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line);
+    border-radius: var(--radius-sm); overflow: hidden; box-shadow: var(--shadow-sm);
+    transition: border-color .16s, transform .14s, box-shadow .16s;
+  }
+  .course:hover { border-color: #b9cbff; transform: translateY(-3px); box-shadow: var(--shadow); }
+  .course .thumb {
+    height: 116px; display: grid; place-items: center; font-size: 26px; color: #fff;
+    background:
+      radial-gradient(240px 140px at 78% 5%, rgba(255,255,255,.32), transparent 65%),
+      linear-gradient(140deg, #2f6bff, #58c2a2);
+  }
+  .course:nth-child(2n) .thumb { background: radial-gradient(240px 140px at 78% 5%, rgba(255,255,255,.3), transparent 65%), linear-gradient(140deg, #6b4dff, #45a6c9); }
+  .course:nth-child(3n) .thumb { background: radial-gradient(240px 140px at 78% 5%, rgba(255,255,255,.3), transparent 65%), linear-gradient(140deg, #0b7a58, #7ccc58); }
+  .course .body { padding: 17px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .course h3 { font-size: 14.5px; margin: 0; font-weight: 700; }
+  .course .meta { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+  .course .meta .star { color: var(--gold); font-weight: 700; }
+
+  /* ---------- 道具 ---------- */
+  .tool-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .tool-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .tool-grid { grid-template-columns: 1fr; } }
+  .tool { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 20px; box-shadow: var(--shadow-sm); }
+  .tool h3 { margin: 0 0 6px; font-size: 14.5px; }
+  .tool p { margin: 0; font-size: 13px; color: var(--ink-soft); }
+
+  /* ---------- 編集部 ---------- */
+  .editor-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media (max-width: 880px) { .editor-grid { grid-template-columns: 1fr; } }
+  .editor {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 22px; box-shadow: var(--shadow-sm); text-align: left;
+  }
+  .editor .av {
+    width: 46px; height: 46px; border-radius: 14px; margin-bottom: 14px;
+    background: linear-gradient(140deg, #eef3ff, #e7f7f1); color: var(--brand-dark);
+    display: grid; place-items: center; font-weight: 700; font-size: 15px;
+  }
+  .editor h3 { margin: 0 0 2px; font-size: 15px; }
+  .editor .role { font-size: 12px; color: var(--brand-dark); margin-bottom: 10px; display: block; }
+  .editor p { margin: 0; font-size: 13px; color: var(--ink-soft); }
+
+  /* ---------- 受講者の声 ---------- */
+  .voice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media (max-width: 880px) { .voice-grid { grid-template-columns: 1fr; } }
+  .voice {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 22px;
+    box-shadow: var(--shadow-sm); font-size: 13.5px; color: var(--ink-soft); margin: 0;
+  }
+  .voice .quote { font-family: var(--serif); font-size: 26px; line-height: 1; color: #cfdcff; display: block; margin-bottom: 8px; }
+  .voice p { margin: 0 0 16px; }
+  .voice .who { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-mute); }
+  .voice .who .av {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--brand-soft);
+    color: var(--brand-dark); display: grid; place-items: center; font-weight: 700; font-size: 11.5px;
+  }
+
+  /* ---------- ニュースレター ---------- */
+  .newsletter {
+    position: relative; overflow: hidden;
+    background:
+      radial-gradient(480px 260px at 88% 0%, rgba(255,255,255,.22), transparent 68%),
+      linear-gradient(140deg, #16307f, #2f6bff 52%, #3fa9c9);
+    color: #fff; border-radius: var(--radius); padding: 36px 32px;
+    display: grid; grid-template-columns: 1.1fr .9fr; gap: 28px; align-items: center;
+    box-shadow: var(--shadow-lg);
+  }
+  @media (max-width: 820px) { .newsletter { grid-template-columns: 1fr; padding: 28px 22px; } }
+  .newsletter h2 { margin: 0 0 10px; font-size: 23px; }
+  .newsletter p { margin: 0; font-size: 13.5px; color: rgba(255,255,255,.88); max-width: 40ch; }
+  .newsletter form { display: flex; gap: 10px; flex-wrap: wrap; }
+  .newsletter input[type="email"] {
+    flex: 1 1 210px; min-width: 0; padding: 13px 15px; font-size: 15px; font-family: inherit;
+    border-radius: 11px; border: 1px solid rgba(255,255,255,.4);
+    background: rgba(255,255,255,.14); color: #fff;
+  }
+  .newsletter input[type="email"]::placeholder { color: rgba(255,255,255,.72); }
+  .newsletter input[type="email"]:focus { background: rgba(255,255,255,.24); outline: 2px solid #fff; outline-offset: 1px; border-color: transparent; }
+  .newsletter .btn-primary { background: #fff; color: var(--brand-dark); box-shadow: none; }
+  .newsletter .btn-primary:hover { background: #eaf0ff; }
+  .newsletter .note { margin-top: 12px; font-size: 12px; color: rgba(255,255,255,.78); }
+  .newsletter .note a { color: #fff; text-decoration: underline; }
+
+  /* ---------- よくある質問 ---------- */
+  .faq { max-width: 800px; }
+  .faq details {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 0 20px; margin-bottom: 12px; box-shadow: var(--shadow-sm);
+    transition: border-color .15s;
+  }
+  .faq details:hover { border-color: #cfdcff; }
+  .faq summary {
+    cursor: pointer; list-style: none; padding: 18px 0; font-size: 14.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font-size: 21px; color: var(--brand); font-weight: 400; line-height: 1; }
+  .faq details[open] summary::after { content: "−"; }
+  .faq .answer { margin: 0; padding: 0 0 20px; font-size: 13.5px; color: var(--ink-soft); }
+
+  /* ---------- フッター ---------- */
+  .site-footer { background: #fff; border-top: 1px solid var(--line); padding: 50px 0 30px; margin-top: 8px; }
+  .footer-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 34px; }
+  @media (max-width: 780px) { .footer-grid { grid-template-columns: 1fr 1fr; gap: 26px; } }
+  .footer-grid h3 { font-size: 12.5px; color: var(--ink-mute); margin: 0 0 14px; font-weight: 700; letter-spacing: .06em; }
+  .footer-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .footer-grid li a { font-size: 13.5px; color: var(--ink-soft); }
+  .footer-grid li a:hover { color: var(--brand); }
+  .footer-about p { margin: 14px 0 0; font-size: 13px; color: var(--ink-mute); max-width: 36ch; }
+  .footer-bottom {
+    margin-top: 38px; padding-top: 20px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center;
+    font-size: 12px; color: var(--ink-mute);
+  }
+  .footer-bottom a { color: var(--ink-mute); }
+  .footer-bottom .spacer { flex: 1; }
+
+  /* ---------- Cookieバナー ---------- */
+  .cookie-banner[hidden] { display: none; }
+  .cookie-banner {
+    position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 60;
+    max-width: 800px; margin: 0 auto;
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    padding: 20px 22px; max-height: calc(100vh - 32px); overflow-y: auto;
+  }
+  .cookie-banner h2 { margin: 0 0 8px; font-size: 15px; font-family: inherit; }
+  .cookie-banner p { margin: 0 0 15px; font-size: 12.5px; color: var(--ink-soft); }
+  .cookie-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .cookie-actions .btn { width: auto; padding: 10px 18px; font-size: 13.5px; }
+  .cookie-panel { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .cookie-panel[hidden] { display: none; }
+  .cookie-option { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 13px; font-size: 12.5px; }
+  .cookie-option input { margin-top: 5px; width: 16px; height: 16px; accent-color: var(--brand); }
+  .cookie-option .name { font-weight: 700; }
+  .cookie-option .desc { display: block; color: var(--ink-mute); }
+  .cookie-panel .cookie-actions { margin-top: 18px; }
+
+  /* ---------- アクセスキーのモーダル ---------- */
+  .modal-overlay[hidden] { display: none; }
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 80; background: rgba(15, 22, 38, .58);
+    display: grid; place-items: center; padding: 20px;
+  }
+  .modal {
+    width: 100%; max-width: 390px; background: #fff; border-radius: var(--radius);
+    box-shadow: 0 26px 70px rgba(8, 14, 28, .4); padding: 26px;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 16px; font-family: inherit; }
+  .modal p { margin: 0 0 18px; font-size: 13px; color: var(--ink-soft); }
+  .modal input[type="password"],
+  .modal input[type="text"] {
+    width: 100%; padding: 13px 15px; font-size: 15px; font-family: inherit;
+    border: 1px solid var(--line); border-radius: 11px; background: #fbfcfe; color: var(--ink);
+  }
+  .modal input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(47,107,255,.15); background: #fff; outline: none; }
+  .modal .error { margin: 10px 0 0; font-size: 12.5px; color: var(--err-ink); }
+  .modal .error[hidden] { display: none; }
+  .modal .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  .modal .modal-actions .btn { width: auto; padding: 10px 18px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progress" aria-hidden="true"></div>
+
+<div class="topbar">
+  <div class="inner">
+    <span class="pill">お知らせ</span>
+    <span>年末の学習応援キャンペーンを実施中 ― 有料プランが初月あたり半額。12月31日まで。</span>
+  </div>
+</div>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">学</span>
+      <span>まなびノート</span>
+    </a>
+    <nav class="site-nav" aria-label="メインメニュー">
+      <a href="/courses">講座を探す</a>
+      <a href="/column">学習コラム</a>
+      <a href="/tips">学習のヒント</a>
+      <a href="/plans">学習プラン</a>
+      <a href="/pricing">料金</a>
+      <a href="/help">ヘルプ</a>
+    </nav>
+    <div class="header-cta">
+      <a class="login-link" href="/login">ログイン</a>
+      <a class="btn btn-primary btn-sm" href="/signup">無料で登録</a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <% if (noticeMessage) { %>
+    <div class="wrap" style="padding-top:18px;">
+      <div style="background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);padding:12px 14px;border-radius:10px;font-size:13.5px;" role="status">
+        <%= noticeMessage %>
+      </div>
+    </div>
+  <% } %>
+
+  <!-- ===== ヒーロー ===== -->
+  <section class="hero-section">
+    <div class="wrap">
+      <div class="hero">
+
+        <div>
+          <span class="eyebrow"><span class="dot" aria-hidden="true"></span>動画と演習で学べる学習プラットフォーム</span>
+          <h1>学びたいことが、<br>今日の10分から。</h1>
+          <p class="lead">
+            まなびノートは、短い動画講義と手を動かす演習を組み合わせたオンライン学習サービスです。
+            講義は1本5〜15分。自分のペースで進められるので、仕事や学校と両立しながら続けられます。
+          </p>
+          <ul class="point-list">
+            <li><span class="tick" aria-hidden="true">✓</span><span>1本5〜15分の講義で、スキマ時間でも学習を進められます</span></li>
+            <li><span class="tick" aria-hidden="true">✓</span><span>理解度に合わせて出題される演習で、覚えたことをその場で定着</span></li>
+            <li><span class="tick" aria-hidden="true">✓</span><span>学習の記録は自動で保存。前回の続きからすぐ再開できます</span></li>
+            <li><span class="tick" aria-hidden="true">✓</span><span>基本プランは無料。まずは自分のペースで試せます</span></li>
+          </ul>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/signup">無料ではじめる</a>
+            <a class="btn btn-outline" href="/column">コラムを読む</a>
+          </div>
+          <div class="stat-row">
+            <div class="stat"><b>1,200+</b>収録講座数</div>
+            <div class="stat"><b>8分野</b>学べる領域</div>
+            <div class="stat"><b>15分</b>1講義の平均時間</div>
+            <div class="stat"><b>120+</b>コラム記事数</div>
+          </div>
+        </div>
+
+        <div class="hero-art">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>今週の学習状況</h2>
+              <span class="badge">順調です</span>
+            </div>
+            <div class="bar-row">
+              <div class="bar-label"><span>プログラミング入門</span><span class="num">72%</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:72%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-label"><span>データ集計の基本</span><span class="num">45%</span></div>
+              <div class="bar-track"><div class="bar-fill alt" style="width:45%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-label"><span>ビジネス英会話</span><span class="num">28%</span></div>
+              <div class="bar-track"><div class="bar-fill warm" style="width:28%"></div></div>
+            </div>
+            <p class="panel-note">
+              <span aria-hidden="true">⏱</span>
+              <span>1講義あたりの平均視聴は12分。今日の分を1本見ると、3日連続の記録になります。</span>
+            </p>
+          </div>
+
+          <div class="mini-cards">
+            <div class="mini">
+              <div class="k">連続学習</div>
+              <div class="v num">3日</div>
+            </div>
+            <div class="mini">
+              <div class="k">解いた問題</div>
+              <div class="v num">128問</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ピックアップ記事 ===== -->
+  <section class="section section--white" aria-labelledby="feature-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">EDITOR'S PICK</span>
+        <h2 id="feature-title">いま読んでほしい記事</h2>
+        <p>編集部が今週おすすめする1本です。</p>
+      </div>
+      <article class="feature">
+        <div class="cover" aria-hidden="true">FEATURE</div>
+        <div class="body">
+          <div class="kicker">
+            <span class="tag">学習法</span>
+            <span>2026年12月18日</span>
+            <span>読了目安 6分</span>
+          </div>
+          <h2>続かない人のための「1日10分」設計術</h2>
+          <p>
+            やる気が出てから始めるのをやめると、勉強は続きます。時間のつくり方より先に
+            決めるべき3つのこと――「5分から」「1テーマだけ」「終わりに3行」を整理しました。
+            今日からそのまま真似できる形でまとめています。
+          </p>
+          <a class="btn btn-outline btn-sm" href="/column/1day-10min">記事を読む →</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===== 学習コラム ===== -->
+  <section class="section" aria-labelledby="column-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">COLUMN</span>
+        <h2 id="column-title">学習コラム</h2>
+        <p>「どう始めるか」「どう続けるか」について、編集部がまとめた記事です。毎週金曜日に更新しています。</p>
+      </div>
+      <div class="article-grid">
+        <% articles.forEach(function (a) { %>
+          <a class="article" href="/column/<%= a.date.replace(/\./g, '-') %>">
+            <span class="kicker"><span class="tag"><%= a.cat %></span><span class="num"><%= a.date %></span></span>
+            <h3><%= a.title %></h3>
+            <p><%= a.excerpt %></p>
+            <span class="foot">読了目安 <span class="num"><%= a.read %></span> 分</span>
+          </a>
+        <% }); %>
+      </div>
+      <div class="section-foot">
+        <a class="btn btn-outline btn-sm" href="/column">コラムの一覧を見る →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 学習のヒント7つ ===== -->
+  <section class="section section--white" aria-labelledby="tips-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">STUDY TIPS</span>
+        <h2 id="tips-title">今日から使える学習のヒント7つ</h2>
+        <p>特別な道具も、まとまった時間も必要ありません。どれも1回10〜20分の学習に取り入れられるものです。</p>
+      </div>
+      <div class="tips-grid">
+        <% tips.forEach(function (t) { %>
+          <article class="tip">
+            <span class="no" aria-hidden="true"><%= t.no %></span>
+            <div>
+              <h3><%= t.title %></h3>
+              <p><%= t.body %></p>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 学習手法の比較 ===== -->
+  <section class="section" aria-labelledby="tech-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">METHOD</span>
+        <h2 id="tech-title">目的別・学習手法の早見表</h2>
+        <p>よく紹介される学習法を、向いている場面と目安の時間で整理しました。まずは1つだけ試してみるのがおすすめです。</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption>※ 時間はあくまで目安です。集中が続く長さに合わせて調整してください。</caption>
+          <thead>
+            <tr>
+              <th scope="col">手法</th>
+              <th scope="col">やること</th>
+              <th scope="col">向いている場面</th>
+              <th scope="col">1回の目安</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% techniques.forEach(function (t) { %>
+              <tr>
+                <th scope="row"><%= t.name %></th>
+                <td><%= t.what %></td>
+                <td><%= t.when %></td>
+                <td style="white-space:nowrap;"><%= t.span %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 1週間のモデルプラン + チェックリスト ===== -->
+  <section class="section section--white" aria-labelledby="plan-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">PLAN</span>
+        <h2 id="plan-title">1週間のモデルプラン</h2>
+        <p>平日は20分、土曜だけ少し長めに。日曜は休む前提で組み立てると、息切れしにくくなります。</p>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom:22px;">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">曜日</th>
+              <th scope="col">時間</th>
+              <th scope="col">内容の例</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% planner.forEach(function (p) { %>
+              <tr>
+                <th scope="row"><%= p.day %>曜日</th>
+                <td style="white-space:nowrap;"><span class="num"><%= p.time %></span></td>
+                <td><%= p.plan %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="check-panel">
+        <div class="check-head">
+          <h3>今日の学習チェック</h3>
+          <span class="count" id="check-count">0 / 6 完了</span>
+        </div>
+        <ul class="check-list" id="check-list">
+          <% checklist.forEach(function (c) { %>
+            <li>
+              <label for="chk-<%= c.id %>">
+                <input type="checkbox" id="chk-<%= c.id %>" data-check="<%= c.id %>">
+                <span><%= c.label %></span>
+              </label>
+            </li>
+          <% }); %>
+        </ul>
+        <p class="check-note">チェックした内容はこの端末にのみ保存されます。送信はされません。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 分野から探す ===== -->
+  <section class="section" aria-labelledby="cat-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">CATEGORY</span>
+        <h2 id="cat-title">分野から探す</h2>
+        <p>8つの分野に、入門から実践までの講座をそろえています。気になる分野を選んでください。</p>
+      </div>
+      <div class="cat-grid">
+        <% categories.forEach(function (c) { %>
+          <a class="cat" href="/courses?category=<%= encodeURIComponent(c.name) %>">
+            <span class="mark" aria-hidden="true"><%= c.mark %></span>
+            <span class="txt"><b><%= c.name %></b><span class="num"><%= c.count %>講座</span></span>
+          </a>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 人気の講座 ===== -->
+  <section class="section section--white" aria-labelledby="course-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">POPULAR COURSES</span>
+        <h2 id="course-title">いま人気の講座</h2>
+        <p>受講者の多い講座の一部を紹介します。ログインすると、続きから受講できます。</p>
+      </div>
+      <div class="course-grid">
+        <% courses.forEach(function (c) { %>
+          <article class="course">
+            <div class="thumb" aria-hidden="true">▶</div>
+            <div class="body">
+              <span class="tag"><%= c.cat %></span>
+              <h3><%= c.title %></h3>
+              <div class="meta">
+                <span>全<%= c.lesson %>講義</span>
+                <span>約<%= c.min %>分</span>
+                <span><%= c.level %></span>
+                <span class="star">★ <%= c.rating %></span>
+              </div>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+      <div class="section-foot">
+        <a class="btn btn-outline btn-sm" href="/courses">講座をすべて見る →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 学習に役立つ道具 ===== -->
+  <section class="section" aria-labelledby="tools-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">TOOLS</span>
+        <h2 id="tools-title">学習に役立つ道具と使い方</h2>
+        <p>高いものをそろえる必要はありません。家にあるもので足りるものばかりです。</p>
+      </div>
+      <div class="tool-grid">
+        <% tools.forEach(function (t) { %>
+          <article class="tool">
+            <h3><%= t.name %></h3>
+            <p><%= t.desc %></p>
+          </article>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 選ばれる理由 ===== -->
+  <section class="section section--white" aria-labelledby="why-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">WHY</span>
+        <h2 id="why-title">まなびノートが続けやすい理由</h2>
+        <p>「時間がなくて途中でやめてしまう」を減らすために、講座の構成と学習の導線を工夫しています。</p>
+      </div>
+      <div class="course-grid">
+        <article class="course">
+          <div class="body">
+            <span class="tag green">短い講義</span>
+            <h3>1本5〜15分で区切られている</h3>
+            <p class="lead" style="margin:0;font-size:13.5px;">
+              1本ごとに「今日やること」が完結するので、通勤や休憩時間でも学習を進められます。
+              中断しても、次に開いたときに続きから再開できます。
+            </p>
+          </div>
+        </article>
+        <article class="course">
+          <div class="body">
+            <span class="tag green">演習つき</span>
+            <h3>見るだけで終わらせない</h3>
+            <p class="lead" style="margin:0;font-size:13.5px;">
+              講義のあとには確認問題があります。正誤に応じてヒントが変わるので、
+              わからないところをそのままにせず次へ進めます。
+            </p>
+          </div>
+        </article>
+        <article class="course">
+          <div class="body">
+            <span class="tag green">学習の記録</span>
+            <h3>進捗がひと目でわかる</h3>
+            <p class="lead" style="margin:0;font-size:13.5px;">
+              どの講義をどこまで見たか、演習を何問解いたかが自動で記録されます。
+              学習の振り返りに使えるレポートも用意しています。
+            </p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 編集部 ===== -->
+  <section class="section" aria-labelledby="editor-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">EDITORIAL</span>
+        <h2 id="editor-title">記事と講座をつくっている人</h2>
+        <p>コラムの執筆から講座の構成まで、少人数の編集部で担当しています。</p>
+      </div>
+      <div class="editor-grid">
+        <% editors.forEach(function (e) { %>
+          <article class="editor">
+            <div class="av" aria-hidden="true"><%= e.initial %></span></div>
+            <h3><%= e.name %></h3>
+            <span class="role"><%= e.role %></span>
+            <p><%= e.note %></p>
+          </article>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 受講者の声 ===== -->
+  <section class="section section--white" aria-labelledby="voice-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">VOICES</span>
+        <h2 id="voice-title">受講者の声</h2>
+        <p>実際に利用している方から届いた声の一部です（個人の感想であり、成果を保証するものではありません）。</p>
+      </div>
+      <div class="voice-grid">
+        <% voices.forEach(function (v) { %>
+          <figure class="voice">
+            <span class="quote" aria-hidden="true">“</span>
+            <p><%= v.text %></p>
+            <figcaption class="who">
+              <span class="av" aria-hidden="true"><%= v.name %></span>
+              <span><%= v.name %> ・ <%= v.job %></span>
+            </figcaption>
+          </figure>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ニュースレター ===== -->
+  <section class="section" aria-labelledby="nl-title">
+    <div class="wrap">
+      <div class="newsletter">
+        <div>
+          <h2 id="nl-title">週1回、学習のヒントをメールで。</h2>
+          <p>その週のコラムと、1週間の学習プランのテンプレートをお届けします。いつでも配信停止できます。</p>
+        </div>
+        <div>
+          <form action="/newsletter" method="post">
+            <label class="sr-only" for="nl-email">メールアドレス</label>
+            <input id="nl-email" name="email" type="email" required placeholder="you@example.com" autocomplete="email">
+            <button class="btn btn-primary" type="submit">登録する</button>
+          </form>
+          <p class="note">登録により <a href="/privacy">プライバシーポリシー</a> に同意したものとみなされます。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== よくある質問 ===== -->
+  <section class="section section--white" aria-labelledby="faq-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">FAQ</span>
+        <h2 id="faq-title">よくある質問</h2>
+        <p>そのほかのご不明な点は <a href="/help">ヘルプセンター</a> をご覧いただくか、お問い合わせください。</p>
+      </div>
+      <div class="faq">
+        <% faqs.forEach(function (f) { %>
+          <details>
+            <summary><%= f.q %></summary>
+            <p class="answer"><%= f.a %></p>
+          </details>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-about">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">学</span>
+          <span>まなびノート</span>
+        </a>
+        <p>5〜15分の講義と演習で、無理なく続けられるオンライン学習サービスです。</p>
+      </div>
+      <div>
+        <h3>学ぶ</h3>
+        <ul>
+          <li><a href="/courses">講座を探す</a></li>
+          <li><a href="/column">学習コラム</a></li>
+          <li><a href="/tips">学習のヒント</a></li>
+          <li><a href="/plans">学習プラン</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>サポート</h3>
+        <ul>
+          <li><a href="/help">ヘルプセンター</a></li>
+          <li><a href="/faq">よくある質問</a></li>
+          <li><a href="/contact">お問い合わせ</a></li>
+          <li><a href="/status">サービス状況</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>規約・方針</h3>
+        <ul>
+          <li><a href="/terms">利用規約</a></li>
+          <li><a href="/privacy">プライバシーポリシー</a></li>
+          <li><a href="/cookies">Cookieポリシー</a></li>
+          <li><a href="/legal">特定商取引法に基づく表記</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 まなびノート</span>
+      <span class="spacer"></span>
+      <a href="/login">ログイン</a>
+      <a href="/signup">新規登録</a>
+      <a href="/sitemap">サイトマップ</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ===== Cookieバナー ===== -->
+<div class="cookie-banner" id="cookie-banner" role="region" aria-label="Cookieの使用について" hidden>
+  <h2>Cookieの使用について</h2>
+  <p>
+    当サイトでは、学習体験の向上と利用状況の分析のためにCookieを使用しています。
+    「同意して続ける」を押すと、すべてのCookieの使用に同意したものとみなされます。
+    詳しくは <a href="/cookies">Cookieポリシー</a> および <a href="/privacy">プライバシーポリシー</a> をご覧ください。
+  </p>
+
+  <div class="cookie-actions">
+    <button type="button" class="btn btn-primary" id="cookie-accept">同意して続ける</button>
+    <button type="button" class="btn btn-ghost" id="cookie-toggle"
+            aria-expanded="false" aria-controls="cookie-panel">オプションを表示</button>
+  </div>
+
+  <div class="cookie-panel" id="cookie-panel" hidden>
+    <label class="cookie-option">
+      <input type="checkbox" checked disabled>
+      <span>
+        <span class="name">必須Cookie</span>
+        <span class="desc">ログイン状態の維持や、セキュリティの確保に必要なCookieです。無効にできません。</span>
+      </span>
+    </label>
+    <label class="cookie-option">
+      <input type="checkbox" id="cookie-analytics" checked>
+      <span>
+        <span class="name">分析Cookie</span>
+        <span class="desc">どの講義がよく見られているかなど、利用状況を把握するために使用します。</span>
+      </span>
+    </label>
+    <label class="cookie-option">
+      <input type="checkbox" id="cookie-marketing">
+      <span>
+        <span class="name">マーケティングCookie</span>
+        <span class="desc">おすすめの講座やキャンペーンの表示に使用します。</span>
+      </span>
+    </label>
+
+    <div class="cookie-actions">
+      <button type="button" class="btn btn-primary" id="cookie-save">選択を保存</button>
+      <button type="button" class="btn btn-ghost" id="cookie-reject-all">すべて拒否</button>
+      <button type="button" class="btn-text" id="cookie-other">その他の設定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== アクセスキーのモーダル ===== -->
+<div class="modal-overlay" id="key-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="key-title" aria-describedby="key-desc">
+    <h2 id="key-title">アクセスキーの入力</h2>
+    <p id="key-desc">関係者向けのページに移動します。キーをお持ちの方は入力してください。</p>
+    <form id="key-form" novalidate>
+      <label class="sr-only" for="key-input">アクセスキー</label>
+      <input id="key-input" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="キー">
+      <p class="error" id="key-error" hidden role="alert">キーが正しくありません。</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="key-cancel">キャンセル</button>
+        <button type="submit" class="btn btn-primary">確認</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===== 読書プログレス ===== */
+  var bar = document.getElementById('progress');
+  if (bar) {
+    var updateProgress = function () {
+      var doc = document.documentElement;
+      var max = doc.scrollHeight - doc.clientHeight;
+      var pct = max > 0 ? (doc.scrollTop / max) * 100 : 0;
+      bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    };
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress);
+    updateProgress();
+  }
+
+  /* ===== 今日の学習チェック（この端末のみ） ===== */
+  var CHECK_KEY = 'manabi-today-check';
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-check]'));
+  var countEl = document.getElementById('check-count');
+
+  function readChecks() {
+    try {
+      var raw = window.localStorage.getItem(CHECK_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeChecks(state) {
+    try {
+      window.localStorage.setItem(CHECK_KEY, JSON.stringify(state));
+    } catch (e) {
+      /* 保存できない環境では、その場のチェックだけ反映する */
+    }
+  }
+
+  function refreshCount() {
+    if (!countEl) { return; }
+    var done = boxes.filter(function (b) { return b.checked; }).length;
+    countEl.textContent = done + ' / ' + boxes.length + ' 完了';
+  }
+
+  if (boxes.length) {
+    var state = readChecks();
+    boxes.forEach(function (box) {
+      box.checked = !!state[box.getAttribute('data-check')];
+      box.addEventListener('change', function () {
+        var current = readChecks();
+        current[box.getAttribute('data-check')] = box.checked;
+        writeChecks(current);
+        refreshCount();
+      });
+    });
+    refreshCount();
+  }
+
+  /* ===== Cookieバナー ===== */
+  var STORAGE_KEY = 'manabi-cookie-consent';
+  var banner  = document.getElementById('cookie-banner');
+  var toggle  = document.getElementById('cookie-toggle');
+  var panel   = document.getElementById('cookie-panel');
+  var accept  = document.getElementById('cookie-accept');
+  var save    = document.getElementById('cookie-save');
+  var reject  = document.getElementById('cookie-reject-all');
+  var other   = document.getElementById('cookie-other');
+
+  function readConsent() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeConsent(value) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    } catch (e) {
+      /* ストレージが使えない環境ではバナーを閉じるだけにする */
+    }
+  }
+
+  function closeBanner() {
+    if (banner) { banner.hidden = true; }
+  }
+
+  if (banner) {
+    if (!readConsent()) { banner.hidden = false; }
+
+    if (toggle && panel) {
+      toggle.addEventListener('click', function () {
+        var isOpen = !panel.hidden;
+        panel.hidden = isOpen;
+        toggle.setAttribute('aria-expanded', String(!isOpen));
+        toggle.textContent = isOpen ? 'オプションを表示' : 'オプションを閉じる';
+      });
+    }
+
+    if (accept) {
+      accept.addEventListener('click', function () {
+        writeConsent({ necessary: true, analytics: true, marketing: true, at: new Date().toISOString() });
+        closeBanner();
+      });
+    }
+
+    if (save) {
+      save.addEventListener('click', function () {
+        writeConsent({
+          necessary: true,
+          analytics: !!(document.getElementById('cookie-analytics') || {}).checked,
+          marketing: !!(document.getElementById('cookie-marketing') || {}).checked,
+          at: new Date().toISOString()
+        });
+        closeBanner();
+      });
+    }
+
+    if (reject) {
+      reject.addEventListener('click', function () {
+        var analytics = document.getElementById('cookie-analytics');
+        var marketing = document.getElementById('cookie-marketing');
+        if (analytics) { analytics.checked = false; }
+        if (marketing) { marketing.checked = false; }
+        writeConsent({ necessary: true, analytics: false, marketing: false, at: new Date().toISOString() });
+        closeBanner();
+      });
+    }
+  }
+
+  /* ===== アクセスキー（関係者向けの入口） ===== */
+  var ACCESS_KEY = 'ilovemath';
+  var TARGET_PATH = '/real-login';
+
+  var modal  = document.getElementById('key-modal');
+  var form   = document.getElementById('key-form');
+  var input  = document.getElementById('key-input');
+  var errEl  = document.getElementById('key-error');
+  var cancel = document.getElementById('key-cancel');
+
+  function openModal() {
+    if (!modal) { return; }
+    modal.hidden = false;
+    if (errEl) { errEl.hidden = true; }
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+  }
+
+  function closeModal() {
+    if (!modal) { return; }
+    modal.hidden = true;
+    if (input) { input.value = ''; }
+    if (errEl) { errEl.hidden = true; }
+  }
+
+  if (other) {
+    other.addEventListener('click', openModal);
+  }
+
+  if (cancel) {
+    cancel.addEventListener('click', closeModal);
+  }
+
+  if (modal) {
+    modal.addEventListener('click', function (event) {
+      if (event.target === modal) { closeModal(); }
+    });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && modal && !modal.hidden) { closeModal(); }
+  });
+
+  if (form) {
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var value = (input && input.value ? input.value : '').trim().toLowerCase();
+      if (value === ACCESS_KEY) {
+        window.location.href = TARGET_PATH;
+      } else {
+        if (errEl) { errEl.hidden = false; }
+        if (input) {
+          input.select();
+          input.focus();
+        }
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
